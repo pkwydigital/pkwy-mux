@@ -138,6 +138,7 @@ class Plugin {
 				'mux_env_key'       => '',
 				'webhook_secret'    => '',
 				'default_post_status' => 'draft',
+				'show_transcript_title' => '1',
 			);
 		}
 		return wp_parse_args( $opt, array(
@@ -150,6 +151,7 @@ class Plugin {
 			'default_post_status'       => 'draft',
 			'default_bg_max_resolution' => '1080p',
 			'default_video_quality'     => 'basic',
+			'show_transcript_title'     => '1',
 		) );
 	}
 

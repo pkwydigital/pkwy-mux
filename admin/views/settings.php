@@ -168,6 +168,20 @@ $base_url = admin_url( 'edit.php?post_type=' . PKWY_MUX_CPT_STREAM . '&page=pkwy
 						</p>
 					</td>
 				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Transcript heading', 'pkwy-mux' ); ?></th>
+					<td>
+						<?php // The hidden 0 is what an unticked box submits. ?>
+						<input type="hidden" name="<?php echo esc_attr( PKWY_MUX_OPT_KEY ); ?>[show_transcript_title]" value="0" />
+						<label for="pkwy_mux_show_transcript_title">
+							<input type="checkbox" id="pkwy_mux_show_transcript_title"
+								name="<?php echo esc_attr( PKWY_MUX_OPT_KEY ); ?>[show_transcript_title]"
+								value="1" <?php checked( '0' !== (string) $settings['show_transcript_title'] ); ?> />
+							<?php esc_html_e( 'Show the heading "Transcript: (stream title)" above an opened transcript', 'pkwy-mux' ); ?>
+						</label>
+						<p class="description"><?php esc_html_e( 'Screen readers announce the title either way.', 'pkwy-mux' ); ?></p>
+					</td>
+				</tr>
 			</tbody>
 		</table>
 

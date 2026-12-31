@@ -94,6 +94,10 @@ class Admin {
 			$out['default_video_quality'] = in_array( $q, array( 'basic', 'plus', 'premium' ), true ) ? $q : 'basic';
 		}
 
+		if ( isset( $input['show_transcript_title'] ) ) {
+			$out['show_transcript_title'] = '0' === (string) $input['show_transcript_title'] ? '0' : '1';
+		}
+
 		return $out;
 	}
 

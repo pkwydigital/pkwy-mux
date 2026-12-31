@@ -245,7 +245,12 @@ class Transcript {
 			esc_attr( $panel_id ),
 			esc_attr( $panel_label )
 		);
-		$out .= '<h3 class="pkwy-mux-transcript-title">' . esc_html( $panel_label ) . '</h3>';
+		// The region's aria-label carries the same text, so hiding the visible
+		// heading does not leave the region unnamed.
+		$settings = Plugin::settings();
+		if ( '0' !== (string) $settings['show_transcript_title'] ) {
+			$out .= '<h3 class="pkwy-mux-transcript-title">' . esc_html( $panel_label ) . '</h3>';
+		}
 		$out .= '<div class="pkwy-mux-transcript-body">' . $transcript . '</div>';
 		$out .= sprintf(
 			'<button type="button" class="pkwy-mux-transcript-close" aria-controls="%1$s" data-pkwy-mux-transcript-closer>%2$s</button>',
