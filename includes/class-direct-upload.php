@@ -117,6 +117,52 @@ class Direct_Upload {
 		);
 	}
 
+	/**
+	 * Mux quality tier and the WordPress status a new stream gets.
+	 *
+	 * @return array{video_quality:string, post_status:string}
+	 */
+	public static function upload_settings( $post_id ) {
+		$tiers    = array( 'basic', 'plus', 'premium' );
+		$statuses = array( 'draft', 'publish' );
+		$saved    = Plugin::settings();
+		$override = (string) get_post_meta( $post_id, PKWY_MUX_META_VIDEO_QUALITY, true );
+		$quality  = in_array( $override, $tiers, true )
+			? $override
+			: ( isset( $saved['default_video_quality'] ) ? (string) $saved['default_video_quality'] : 'basic' );
+		$status   = isset( $saved['default_post_status'] ) && in_array( $saved['default_post_status'], $statuses, true ) ? $saved['default_post_status'] : 'draft';
+
+		$settings = array( 'video_quality' => $quality, 'post_status' => $status );
+		$new      = apply_filters( 'pkwy_mux_upload_settings', $settings, (int) $post_id );
+		if ( isset( $new['video_quality'] ) && in_array( $new['video_quality'], $tiers, true ) ) {
+			$settings['video_quality'] = $new['video_quality'];
+		}
+		if ( isset( $new['post_status'] ) && in_array( $new['post_status'], $statuses, true ) ) {
+			$settings['post_status'] = $new['post_status'];
+		}
+		return $settings;
+	}
+
+	/** Language code for generated captions, 'en' unless a filter says otherwise. */
+	public static function caption_language( $post_id ) {
+		$lang = apply_filters( 'pkwy_mux_caption_language', 'en', (int) $post_id );
+		return is_string( $lang ) && preg_match( '/^[a-z]{2,3}(-[a-z0-9]+)*$/i', $lang ) ? $lang : 'en';
+	}
+
+	/** "English", or the code in capitals where PHP cannot name the language. */
+	public static function language_name( $lang ) {
+		if ( 'en' === $lang ) {
+			return 'English';
+		}
+		$name = function_exists( 'locale_get_display_language' ) ? (string) locale_get_display_language( $lang, 'en' ) : '';
+		return '' !== $name && $name !== $lang ? $name : strtoupper( $lang );
+	}
+
+	/** The track's name in the player's captions menu. */
+	public static function caption_name( $lang ) {
+		return self::language_name( $lang ) . ' (auto-generated)';
+	}
+
 	public function permission_upload( WP_REST_Request $req ) {
 		if ( ! Capabilities::can_upload() ) {
 			return new WP_Error( 'pkwy_mux_forbidden', __( 'You need upload_files capability.', 'pkwy-mux' ), array( 'status' => 403 ) );
@@ -181,11 +227,7 @@ class Direct_Upload {
 		// per-stream value is set by Stream_Meta_Box's quality dropdown
 		// before the upload runs.
 		$origin   = home_url();
-		$settings = Plugin::settings();
-		$override = (string) get_post_meta( $post_id, PKWY_MUX_META_VIDEO_QUALITY, true );
-		$quality  = in_array( $override, array( 'basic', 'plus', 'premium' ), true )
-			? $override
-			: ( isset( $settings['default_video_quality'] ) ? (string) $settings['default_video_quality'] : 'basic' );
+		$quality  = self::upload_settings( $post_id )['video_quality'];
 		$upload   = $client->create_direct_upload( $origin, 'public', (string) $post_id, $quality );
 		if ( is_wp_error( $upload ) ) {
 			return $upload;
@@ -231,11 +273,7 @@ class Direct_Upload {
 			}
 		}
 
-		$settings   = Plugin::settings();
-		$new_status = isset( $settings['default_post_status'] ) ? $settings['default_post_status'] : 'draft';
-		if ( ! in_array( $new_status, array( 'draft', 'publish' ), true ) ) {
-			$new_status = 'draft';
-		}
+		$new_status = self::upload_settings( $post_id )['post_status'];
 
 		// Only flip from auto-draft so we don't clobber a manually-set status.
 		$current = get_post_status( $post_id );
@@ -314,7 +352,7 @@ class Direct_Upload {
 		}
 
 		$lang   = (string) $req->get_param( 'language_code' );
-		if ( '' === $lang ) { $lang = 'en'; }
+		if ( '' === $lang ) { $lang = self::caption_language( $post_id ); }
 
 		// Don't double-create. Walk persisted tracks for an existing
 		// generated_vod entry in the requested language.
@@ -343,7 +381,7 @@ class Direct_Upload {
 		if ( ! $client->is_configured() ) {
 			return new WP_Error( 'pkwy_mux_unconfigured', __( 'MUX credentials are not set.', 'pkwy-mux' ), array( 'status' => 503 ) );
 		}
-		$resp = $client->create_generated_captions_track( $asset_id, $lang );
+		$resp = $client->create_generated_captions_track( $asset_id, $lang, self::caption_name( $lang ) );
 		if ( is_wp_error( $resp ) ) {
 			return $resp;
 		}

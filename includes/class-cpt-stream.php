@@ -65,57 +65,56 @@ class CPT_Stream {
 	 */
 	public static function register() {
 
-		register_post_type(
-			PKWY_MUX_CPT_STREAM,
-			array(
-				'labels'              => array(
-					'name'                  => __( 'Streams', 'pkwy-mux' ),
-					'singular_name'         => __( 'Stream', 'pkwy-mux' ),
-					'menu_name'             => __( 'Streams', 'pkwy-mux' ),
-					'add_new'               => __( 'Add New', 'pkwy-mux' ),
-					'add_new_item'          => __( 'Add New Stream', 'pkwy-mux' ),
-					'edit_item'             => __( 'Edit Stream', 'pkwy-mux' ),
-					'new_item'              => __( 'New Stream', 'pkwy-mux' ),
-					'view_item'             => __( 'View Stream', 'pkwy-mux' ),
-					'view_items'            => __( 'View Streams', 'pkwy-mux' ),
-					'search_items'          => __( 'Search Streams', 'pkwy-mux' ),
-					'not_found'             => __( 'No streams found.', 'pkwy-mux' ),
-					'not_found_in_trash'    => __( 'No streams found in Trash.', 'pkwy-mux' ),
-					'all_items'             => __( 'All Streams', 'pkwy-mux' ),
-					'archives'              => __( 'Stream Archives', 'pkwy-mux' ),
-					'attributes'            => __( 'Stream Attributes', 'pkwy-mux' ),
-					'insert_into_item'      => __( 'Insert into stream', 'pkwy-mux' ),
-					'uploaded_to_this_item' => __( 'Uploaded to this stream', 'pkwy-mux' ),
-					'item_published'        => __( 'Stream published.', 'pkwy-mux' ),
-					'item_updated'          => __( 'Stream updated.', 'pkwy-mux' ),
-				),
-				'public'              => true,
-				'publicly_queryable'  => true,
-				'show_ui'             => true,
-				'show_in_menu'        => true,
-				'show_in_rest'        => true,
-				'menu_position'       => 21,
-				'menu_icon'           => 'dashicons-video-alt3',
-				'has_archive'         => 'streams',
-				'rewrite'             => array(
-					'slug'       => 'streams',
-					'with_front' => false,
-				),
-				'hierarchical'        => false,
-				'capability_type'     => 'post',
-				'map_meta_cap'        => true,
-				'supports'            => array(
-					'title',
-					'editor',
-					'excerpt',
-					'thumbnail',
-					'author',
-					'custom-fields',
-					'revisions',
-					'page-attributes',
-				),
-			)
+		$args = array(
+			'labels'              => array(
+				'name'                  => __( 'Streams', 'pkwy-mux' ),
+				'singular_name'         => __( 'Stream', 'pkwy-mux' ),
+				'menu_name'             => __( 'Streams', 'pkwy-mux' ),
+				'add_new'               => __( 'Add New', 'pkwy-mux' ),
+				'add_new_item'          => __( 'Add New Stream', 'pkwy-mux' ),
+				'edit_item'             => __( 'Edit Stream', 'pkwy-mux' ),
+				'new_item'              => __( 'New Stream', 'pkwy-mux' ),
+				'view_item'             => __( 'View Stream', 'pkwy-mux' ),
+				'view_items'            => __( 'View Streams', 'pkwy-mux' ),
+				'search_items'          => __( 'Search Streams', 'pkwy-mux' ),
+				'not_found'             => __( 'No streams found.', 'pkwy-mux' ),
+				'not_found_in_trash'    => __( 'No streams found in Trash.', 'pkwy-mux' ),
+				'all_items'             => __( 'All Streams', 'pkwy-mux' ),
+				'archives'              => __( 'Stream Archives', 'pkwy-mux' ),
+				'attributes'            => __( 'Stream Attributes', 'pkwy-mux' ),
+				'insert_into_item'      => __( 'Insert into stream', 'pkwy-mux' ),
+				'uploaded_to_this_item' => __( 'Uploaded to this stream', 'pkwy-mux' ),
+				'item_published'        => __( 'Stream published.', 'pkwy-mux' ),
+				'item_updated'          => __( 'Stream updated.', 'pkwy-mux' ),
+			),
+			'public'              => true,
+			'publicly_queryable'  => true,
+			'show_ui'             => true,
+			'show_in_menu'        => true,
+			'show_in_rest'        => true,
+			'menu_position'       => 21,
+			'menu_icon'           => 'dashicons-video-alt3',
+			'has_archive'         => 'streams',
+			'rewrite'             => array(
+				'slug'       => 'streams',
+				'with_front' => false,
+			),
+			'hierarchical'        => false,
+			'capability_type'     => 'post',
+			'map_meta_cap'        => true,
+			'supports'            => array(
+				'title',
+				'editor',
+				'excerpt',
+				'thumbnail',
+				'author',
+				'custom-fields',
+				'revisions',
+				'page-attributes',
+			),
 		);
+		$filtered = apply_filters( 'pkwy_mux_stream_post_type_args', $args );
+		register_post_type( PKWY_MUX_CPT_STREAM, is_array( $filtered ) ? $filtered : $args );
 
 		register_taxonomy(
 			PKWY_MUX_TAX_CATEGORY,
@@ -375,6 +374,7 @@ class CPT_Stream {
 				return;
 			}
 		}
+		do_action( 'pkwy_mux_stream_deleted', (int) $post_id, $asset_id, 'post' );
 		set_transient(
 			'pkwy_mux_admin_notice_' . get_current_user_id(),
 			array(

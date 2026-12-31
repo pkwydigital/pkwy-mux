@@ -67,10 +67,10 @@ $tax_desc  = function_exists( 'get_the_post_type_description' ) ? (string) get_t
 								$first_pb = (string) get_post_meta( $first_stream_id, PKWY_MUX_META_PLAYBACK_ID, true );
 								$first_mt = (string) get_post_meta( $first_stream_id, PKWY_MUX_META_MEDIA_TYPE, true );
 								if ( '' !== $first_pb && 'audio' !== $first_mt ) {
-									$thumb = \PKWY_MUX\Render::mux_thumbnail_url( $first_pb, array(
-										'width'    => 800,
-										'time'     => \PKWY_MUX\Render::stream_thumb_time( $first_stream_id ),
-										'fit_mode' => \PKWY_MUX\Render::stream_thumb_fit( $first_stream_id ),
+									$thumb = \PKWY_MUX\Render::poster_url( $first_stream_id, $first_pb, array(
+										'sources' => array( 'mux' ),
+										'width'   => 800,
+										'context' => 'archive',
 									) );
 									if ( \PKWY_MUX\Render::stream_thumb_animated( $first_stream_id ) ) {
 										$hover_thumb = \PKWY_MUX\Render::mux_thumbnail_url( $first_pb, array(
@@ -89,6 +89,7 @@ $tax_desc  = function_exists( 'get_the_post_type_description' ) ? (string) get_t
 							}
 							?>
 							<li class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>">
+								<?php do_action( 'pkwy_mux_before_archive_card', $post_id, PKWY_MUX_CPT_STREAM_PLAYLIST ); ?>
 								<a href="<?php the_permalink(); ?>" class="pkwy-mux-archive-item__link">
 									<div class="pkwy-mux-archive-item__thumb"
 										<?php if ( '' !== $thumb ) : ?>
@@ -124,6 +125,7 @@ $tax_desc  = function_exists( 'get_the_post_type_description' ) ? (string) get_t
 										<p class="pkwy-mux-archive-item__excerpt"><?php echo esc_html( get_the_excerpt() ); ?></p>
 									<?php endif; ?>
 								</a>
+								<?php do_action( 'pkwy_mux_after_archive_card', $post_id, PKWY_MUX_CPT_STREAM_PLAYLIST ); ?>
 							</li>
 						<?php endwhile; ?>
 					</ul>

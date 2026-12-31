@@ -252,12 +252,19 @@ if ( $created_at > 0 ) {
 					<?php endif; ?>
 				</div>
 				<p class="description">
-					<?php esc_html_e( 'Mux generates English subtitles automatically (about 30–60 seconds). The CC button on the player appears once they are ready.', 'pkwy-mux' ); ?>
+					<?php
+					$caption_language = \PKWY_MUX\Direct_Upload::language_name( \PKWY_MUX\Direct_Upload::caption_language( $post->ID ) );
+					/* translators: %s language name */
+					echo esc_html( sprintf( __( 'Mux generates %s subtitles automatically (about 30–60 seconds). The CC button on the player appears once they are ready.', 'pkwy-mux' ), $caption_language ) );
+					?>
 				</p>
 				<?php if ( ! $has_captions ) : ?>
 					<button type="button" class="button" data-pkwy-mux-generate-captions data-pkwy-mux-post-id="<?php echo (int) $post->ID; ?>">
 						<span class="dashicons dashicons-format-status"></span>
-						<?php esc_html_e( 'Generate captions (English)', 'pkwy-mux' ); ?>
+						<?php
+						/* translators: %s language name */
+						echo esc_html( sprintf( __( 'Generate captions (%s)', 'pkwy-mux' ), $caption_language ) );
+						?>
 					</button>
 				<?php endif; ?>
 			</div>

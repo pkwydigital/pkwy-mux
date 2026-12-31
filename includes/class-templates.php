@@ -92,31 +92,13 @@ class Templates {
 	 */
 	public static function override_single( $template ) {
 
-		// Stream CPT.
-		if ( is_singular( PKWY_MUX_CPT_STREAM ) ) {
-			$theme = locate_template( array( 'single-pkwy_stream.php' ) );
-			if ( $theme ) {
-				self::$custom_single_active = true;
-				return $theme;
-			}
-			$plugin = PKWY_MUX_DIR . 'templates/single-pkwy_stream.php';
-			if ( file_exists( $plugin ) ) {
-				self::$custom_single_active = true;
-				return $plugin;
-			}
-		}
-
-		// Stream Playlist CPT.
-		if ( is_singular( PKWY_MUX_CPT_STREAM_PLAYLIST ) ) {
-			$theme = locate_template( array( 'single-pkwy_stream_playlist.php' ) );
-			if ( $theme ) {
-				self::$custom_single_active = true;
-				return $theme;
-			}
-			$plugin = PKWY_MUX_DIR . 'templates/single-pkwy_stream_playlist.php';
-			if ( file_exists( $plugin ) ) {
-				self::$custom_single_active = true;
-				return $plugin;
+		foreach ( array( PKWY_MUX_CPT_STREAM, PKWY_MUX_CPT_STREAM_PLAYLIST ) as $post_type ) {
+			if ( is_singular( $post_type ) ) {
+				$path = self::find( $post_type, 'single' );
+				if ( '' !== $path ) {
+					self::$custom_single_active = true;
+					return $path;
+				}
 			}
 		}
 
@@ -133,22 +115,28 @@ class Templates {
 	 */
 	public static function override_archive( $template ) {
 
-		// Stream CPT archive.
-		if ( is_post_type_archive( PKWY_MUX_CPT_STREAM ) ) {
-			$theme = locate_template( array( 'archive-pkwy_stream.php' ) );
-			if ( $theme ) { return $theme; }
-			$plugin = PKWY_MUX_DIR . 'templates/archive-pkwy_stream.php';
-			if ( file_exists( $plugin ) ) { return $plugin; }
-		}
-
-		// Stream Playlist CPT archive.
-		if ( is_post_type_archive( PKWY_MUX_CPT_STREAM_PLAYLIST ) ) {
-			$theme = locate_template( array( 'archive-pkwy_stream_playlist.php' ) );
-			if ( $theme ) { return $theme; }
-			$plugin = PKWY_MUX_DIR . 'templates/archive-pkwy_stream_playlist.php';
-			if ( file_exists( $plugin ) ) { return $plugin; }
+		foreach ( array( PKWY_MUX_CPT_STREAM, PKWY_MUX_CPT_STREAM_PLAYLIST ) as $post_type ) {
+			if ( is_post_type_archive( $post_type ) ) {
+				$path = self::find( $post_type, 'archive' );
+				if ( '' !== $path ) { return $path; }
+			}
 		}
 
 		return $template;
+	}
+
+	/**
+	 * The template file to use, or '' for whatever WordPress picked.
+	 *
+	 * @param string $kind 'single' or 'archive'.
+	 */
+	private static function find( $post_type, $kind ) {
+		$name = $kind . '-' . $post_type . '.php';
+		$path = (string) locate_template( array( $name ) );
+		if ( '' === $path && file_exists( PKWY_MUX_DIR . 'templates/' . $name ) ) {
+			$path = PKWY_MUX_DIR . 'templates/' . $name;
+		}
+		$filtered = Extend::filter( 'pkwy_mux_template_path', $path, $post_type, $kind );
+		return '' === $filtered || file_exists( $filtered ) ? $filtered : $path;
 	}
 }

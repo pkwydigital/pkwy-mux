@@ -49,17 +49,12 @@ if ( function_exists( 'get_the_post_type_description' ) ) {
 							$media_type  = (string) get_post_meta( $post_id, PKWY_MUX_META_MEDIA_TYPE, true );
 							$duration    = (float) get_post_meta( $post_id, PKWY_MUX_META_DURATION, true );
 
-							// Resolve thumbnail: featured image > MUX thumbnail > none.
-							$thumb = '';
-							if ( has_post_thumbnail() ) {
-								$thumb = (string) get_the_post_thumbnail_url( $post_id, 'large' );
-							} elseif ( '' !== $playback_id && 'audio' !== $media_type ) {
-								$thumb = \PKWY_MUX\Render::mux_thumbnail_url( $playback_id, array(
-									'width'    => 800,
-									'time'     => \PKWY_MUX\Render::stream_thumb_time( $post_id ),
-									'fit_mode' => \PKWY_MUX\Render::stream_thumb_fit( $post_id ),
-								) );
-							}
+							// Featured image first, then a MUX frame.
+							$thumb = \PKWY_MUX\Render::poster_url( $post_id, $playback_id, array(
+								'sources' => array( 'featured', 'mux' ),
+								'width'   => 800,
+								'context' => 'archive',
+							) );
 
 							// Animated hover-preview URL — only emitted when the
 							// editor opted in via the thumbnail picker. JS swaps
@@ -94,6 +89,7 @@ if ( function_exists( 'get_the_post_type_description' ) ) {
 							}
 							?>
 							<li class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>">
+								<?php do_action( 'pkwy_mux_before_archive_card', $post_id, PKWY_MUX_CPT_STREAM ); ?>
 								<a href="<?php the_permalink(); ?>" class="pkwy-mux-archive-item__link">
 									<div class="pkwy-mux-archive-item__thumb"
 										<?php if ( '' !== $thumb ) : ?>
@@ -120,6 +116,7 @@ if ( function_exists( 'get_the_post_type_description' ) ) {
 										<p class="pkwy-mux-archive-item__excerpt"><?php echo esc_html( get_the_excerpt() ); ?></p>
 									<?php endif; ?>
 								</a>
+								<?php do_action( 'pkwy_mux_after_archive_card', $post_id, PKWY_MUX_CPT_STREAM ); ?>
 							</li>
 						<?php endwhile; ?>
 					</ul>

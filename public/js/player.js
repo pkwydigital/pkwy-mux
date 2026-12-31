@@ -19,6 +19,13 @@
 (function () {
 	'use strict';
 
+	// Tell other scripts what happened. Listeners cannot break the player:
+	// the browser reports their errors without passing them on to us.
+	function emit(target, name, detail) {
+		target.dispatchEvent(new CustomEvent('pkwy-mux:' + name, { bubbles: true, detail: detail || {} }));
+	}
+	var announced = false;
+
 	function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
 	// 1) Hash-href lightbox triggers — fallback handler.
@@ -222,6 +229,7 @@
 			function attachNative() {
 				if (!v.canPlayType('application/vnd.apple.mpegurl')) { return; }
 				v.src = url;
+				emit(v, 'background-attached', { playbackId: pbid, hls: null });
 				v.play().catch(function () { /* autoplay-with-sound block, fine */ });
 			}
 			if (prefersNativeHls(v)) {
@@ -235,6 +243,7 @@
 				var hls = new window.Hls({ autoStartLoad: true, capLevelToPlayerSize: true });
 				hls.loadSource(url);
 				hls.attachMedia(v);
+				emit(v, 'background-attached', { playbackId: pbid, hls: hls });
 				hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
 					v.play().catch(function () {});
 				});
@@ -262,6 +271,10 @@
 		attachHls();
 		bindCarousels();
 		bindHoverPosters();
+		if (!announced) {
+			announced = true; // once: a listener may ask for a rescan
+			emit(document, 'ready');
+		}
 	}
 
 	// -----------------------------------------------------------------
@@ -342,8 +355,13 @@
 				track.scrollTo({ left: x, behavior: 'smooth' });
 			}
 
+			var lastIndex = null;
 			function updateActiveDot() {
 				var idx = visibleIndex();
+				if (lastIndex !== null && idx !== lastIndex) {
+					emit(root, 'carousel-change', { index: idx, count: items.length });
+				}
+				lastIndex = idx;
 				Array.prototype.forEach.call(dots, function (d, i) {
 					d.classList.toggle('is-active', i === idx);
 					d.setAttribute('aria-selected', i === idx ? 'true' : 'false');

@@ -30,13 +30,13 @@ while ( have_posts() ) :
 	$post_id     = get_the_ID();
 	$archive_url = get_post_type_archive_link( PKWY_MUX_CPT_STREAM_PLAYLIST );
 
-	$rows = function_exists( 'get_field' ) ? get_field( 'pkwy_playlist_items', $post_id ) : array();
-	if ( ! is_array( $rows ) ) { $rows = array(); }
-	$item_count = count( array_filter( $rows, function ( $r ) { return ! empty( $r['stream'] ); } ) );
+	$items      = \PKWY_MUX\Shortcode::playlist_items( $post_id );
+	$item_count = count( $items );
 	?>
 
 	<div class="pkwy-mux-single-wrap pkwy-mux-playlist-single">
 
+		<?php do_action( 'pkwy_mux_before_title', $post_id, PKWY_MUX_CPT_STREAM_PLAYLIST ); ?>
 		<!-- 1. Title section: container-bound -->
 		<div class="container-wrap pkwy-mux-single__top">
 			<div class="container main-content">
@@ -74,7 +74,9 @@ while ( have_posts() ) :
 				</div>
 			</div>
 		</div>
+		<?php do_action( 'pkwy_mux_after_title', $post_id, PKWY_MUX_CPT_STREAM_PLAYLIST ); ?>
 
+		<?php do_action( 'pkwy_mux_before_player', $post_id, PKWY_MUX_CPT_STREAM_PLAYLIST ); ?>
 		<!-- 2. Playlist items section: each item rendered via Render::stream -->
 		<?php if ( $item_count > 0 ) : ?>
 			<div class="container-wrap pkwy-mux-playlist-single__items">
@@ -84,21 +86,11 @@ while ( have_posts() ) :
 							<ol class="pkwy-mux-playlist__items pkwy-mux-playlist--vertical">
 								<?php
 								$index = 0;
-								foreach ( $rows as $row ) :
-									$stream_id = isset( $row['stream'] ) ? (int) $row['stream'] : 0;
-									if ( $stream_id <= 0 ) { continue; }
+								foreach ( $items as $item ) :
 									$index++;
-
-									$override = isset( $row['display_override'] ) ? sanitize_key( $row['display_override'] ) : 'inherit';
-									$display  = ( 'inherit' === $override ) ? 'auto' : $override;
-
-									$item_args = array(
-										'display'  => $display,
-										'autoplay' => isset( $row['autoplay'] ) ? (bool) $row['autoplay'] : false,
-										'muted'    => isset( $row['muted'] )    ? (bool) $row['muted']    : false,
-										'loop'     => isset( $row['loop'] )     ? (bool) $row['loop']     : false,
-									);
-									$title = get_the_title( $stream_id );
+									$stream_id = $item['stream_id'];
+									$title     = $item['title'];
+									ob_start();
 									?>
 									<li class="pkwy-mux-playlist__item">
 										<div class="pkwy-mux-playlist__item-head">
@@ -109,9 +101,12 @@ while ( have_posts() ) :
 												</h3>
 											<?php endif; ?>
 										</div>
-										<?php echo \PKWY_MUX\Render::stream( $stream_id, $item_args ); ?>
+										<?php echo \PKWY_MUX\Render::stream( $stream_id, $item['args'] ); ?>
 									</li>
-								<?php endforeach; ?>
+									<?php
+									echo \PKWY_MUX\Extend::filter( 'pkwy_mux_playlist_item_html', (string) ob_get_clean(), $item, $post_id );
+								endforeach;
+								?>
 							</ol>
 						</div>
 					</div>
@@ -130,7 +125,9 @@ while ( have_posts() ) :
 				</div>
 			</div>
 		<?php endif; ?>
+		<?php do_action( 'pkwy_mux_after_player', $post_id, PKWY_MUX_CPT_STREAM_PLAYLIST ); ?>
 
+		<?php do_action( 'pkwy_mux_before_body', $post_id, PKWY_MUX_CPT_STREAM_PLAYLIST ); ?>
 		<!-- 3. Body section: container-bound (WPBakery rows respect Type setting). -->
 		<?php
 		$has_excerpt = has_excerpt();
@@ -164,6 +161,7 @@ while ( have_posts() ) :
 				</div>
 			</div>
 		<?php endif; ?>
+		<?php do_action( 'pkwy_mux_after_body', $post_id, PKWY_MUX_CPT_STREAM_PLAYLIST ); ?>
 
 	</div>
 

@@ -45,28 +45,9 @@ class Render {
 			return self::placeholder_not_found();
 		}
 
-		$defaults = array(
-			'display'        => 'auto',
-			'autoplay'       => false,
-			'muted'          => false,
-			'loop'           => false,
-			'poster'         => '',         // override: URL or attachment ID
-			'aspect_ratio'   => '',         // '', '16/9', '9/16', '4/3', '1/1'
-			'primary_color'  => '',         // CSS color, maps to mux-player --media-primary-color
-			'accent_color'   => '',         // ditto, --media-accent-color
-			'captions'       => true,       // show CC toggle
-			'class'          => '',
-			'max_resolution' => '',         // '', '270p', '360p', ..., '2160p' — Mux playback modifier
-			'min_resolution' => '',         // ditto
-			'play_button_style' => 'play_button', // for salient_lightbox mode
-			'play_button_color' => 'Accent-Color',
-			'play_button_size'  => 'default',
-			'border_radius'     => 'none',
-			'box_shadow'        => '',
-			'preview_image'     => '',     // for salient_lightbox modes that use a poster
-			'link_text'         => '',     // for play_button_with_text mode
-		);
-		$args = wp_parse_args( $args, $defaults );
+		$defaults = self::default_args();
+		$args     = wp_parse_args( $args, $defaults );
+		$args     = wp_parse_args( Extend::filter( 'pkwy_mux_render_args', $args, $post_id ), $defaults );
 
 		$playback_id = (string) get_post_meta( $post_id, PKWY_MUX_META_PLAYBACK_ID, true );
 		if ( '' === $playback_id ) {
@@ -95,20 +76,49 @@ class Render {
 		// Make sure the player web component scripts are queued.
 		self::enqueue_player_assets();
 
+		$args['display'] = $display;
+		$call            = array( $post_id, $playback_id, $media_type, $args );
+
 		switch ( $display ) {
 			case 'salient_lightbox':
-				return self::render_salient_lightbox( $post_id, $playback_id, $media_type, $args );
+				$html = Extend::call( 'pkwy_mux_render_lightbox', $call, array( __CLASS__, 'default_lightbox' ) );
+				$html = Extend::filter( 'pkwy_mux_lightbox_html', $html, $post_id, $args );
+				break;
 
 			case 'inline_self_hosted':
-				return self::render_inline_self_hosted( $post_id, $playback_id, $media_type, $args );
+				$html = Extend::call( 'pkwy_mux_render_inline_player', $call, array( __CLASS__, 'default_inline_player' ) );
+				break;
 
-			case 'audio':
-				return self::render_player( $post_id, $playback_id, $media_type, $args, true );
-
-			case 'video':
 			default:
-				return self::render_player( $post_id, $playback_id, $media_type, $args, false );
+				$html = Extend::call( 'pkwy_mux_render_player', $call, array( __CLASS__, 'default_player' ) );
 		}
+
+		return Extend::filter( 'pkwy_mux_stream_html', $html, $post_id, $args );
+	}
+
+	/** Every argument stream() understands, with its default. */
+	public static function default_args() {
+		return array(
+			'display'        => 'auto',
+			'autoplay'       => false,
+			'muted'          => false,
+			'loop'           => false,
+			'poster'         => '',         // override: URL or attachment ID
+			'aspect_ratio'   => '',         // '', '16/9', '9/16', '4/3', '1/1'
+			'primary_color'  => '',         // CSS color, maps to mux-player --media-primary-color
+			'accent_color'   => '',         // ditto, --media-accent-color
+			'captions'       => true,       // show CC toggle
+			'class'          => '',
+			'max_resolution' => '',         // '', '270p', '360p', ..., '2160p' — Mux playback modifier
+			'min_resolution' => '',         // ditto
+			'play_button_style' => 'play_button', // for salient_lightbox mode
+			'play_button_color' => 'Accent-Color',
+			'play_button_size'  => 'default',
+			'border_radius'     => 'none',
+			'box_shadow'        => '',
+			'preview_image'     => '',     // for salient_lightbox modes that use a poster
+			'link_text'         => '',     // for play_button_with_text mode
+		);
 	}
 
 	// -------------------------------------------------------------------------
@@ -117,9 +127,12 @@ class Render {
 
 	/**
 	 * Standard <mux-player> embed (video or audio chrome).
+	 * Built-in version of pkwy_mux_render_player().
 	 */
-	private static function render_player( $post_id, $playback_id, $media_type, $args, $audio_chrome ) {
+	public static function default_player( $post_id, $playback_id, $media_type, $args = array() ) {
 
+		$args         = wp_parse_args( $args, self::default_args() );
+		$audio_chrome = 'audio' === $args['display'];
 		$attrs = self::common_player_attrs( $post_id, $playback_id, $args, $audio_chrome );
 
 		$wrapper_classes = array(
@@ -130,6 +143,7 @@ class Render {
 		if ( '' !== (string) $args['class'] ) {
 			$wrapper_classes[] = sanitize_html_class( $args['class'] );
 		}
+		$wrapper_classes = Extend::filter( 'pkwy_mux_player_classes', $wrapper_classes, $post_id, $args );
 
 		$style = '';
 		// Aspect-ratio decision tracks the rendered chrome, not the underlying
@@ -181,19 +195,22 @@ class Render {
 		$label = ( 'audio' === $media_type )
 			? __( 'Download audio', 'pkwy-mux' )
 			: __( 'Download video', 'pkwy-mux' );
-		return sprintf(
+		$html = sprintf(
 			'<p class="pkwy-mux-download"><a href="%1$s" download rel="noopener">%2$s</a></p>',
 			esc_url( $url ),
 			esc_html( $label )
 		);
+		return Extend::filter( 'pkwy_mux_download_link', $html, $post_id, $url, $media_type );
 	}
 
 	/**
 	 * Salient-style play button that opens an inline <mux-player> via the theme's
 	 * Magnific Popup lightbox handler (`.pp` class).
+	 * Built-in version of pkwy_mux_render_lightbox().
 	 */
-	private static function render_salient_lightbox( $post_id, $playback_id, $media_type, $args ) {
+	public static function default_lightbox( $post_id, $playback_id, $media_type, $args = array() ) {
 
+		$args = wp_parse_args( $args, self::default_args() );
 		self::$instance_counter++;
 		$inline_id = 'pkwy-mux-inline-' . $post_id . '-' . self::$instance_counter;
 
@@ -239,7 +256,7 @@ class Render {
 		$open_wrapper  = '';
 		$close_wrapper = '';
 		if ( in_array( $style, array( 'play_button_2', 'play_button_mouse_follow' ), true ) ) {
-			$preview = self::resolve_image( $args['preview_image'], $playback_id, $post_id );
+			$preview = self::poster_url( $post_id, $playback_id, array( 'override' => $args['preview_image'], 'context' => 'lightbox_preview' ) );
 			$img_tag = '' !== $preview ? '<img src="' . esc_url( $preview ) . '" alt="' . esc_attr__( 'video preview', 'pkwy-mux' ) . '" />' : '';
 			$open_wrapper = sprintf(
 				'<div class="nectar-video-box" data-color="%1$s" data-play-button-size="%2$s" data-border-radius="%3$s" data-hover="%4$s" data-shadow="%5$s"><div class="inner-wrap"><a href="%6$s" class="full-link pp">%7$s</a>%8$s',
@@ -264,14 +281,15 @@ class Render {
 			$inner
 		);
 
-		$wrapper_class = 'pkwy-mux pkwy-mux--lightbox';
+		$wrapper_classes = array( 'pkwy-mux', 'pkwy-mux--lightbox' );
 		if ( '' !== (string) $args['class'] ) {
-			$wrapper_class .= ' ' . sanitize_html_class( $args['class'] );
+			$wrapper_classes[] = sanitize_html_class( $args['class'] );
 		}
+		$wrapper_classes = Extend::filter( 'pkwy_mux_player_classes', $wrapper_classes, $post_id, $args );
 
 		return sprintf(
 			'<div class="%1$s">%2$s%3$s%4$s%5$s</div>',
-			esc_attr( $wrapper_class ),
+			esc_attr( implode( ' ', $wrapper_classes ) ),
 			$open_wrapper,
 			$button,
 			$close_wrapper,
@@ -283,9 +301,11 @@ class Render {
 	 * Inline player wrapped in Salient's `nectar_video_player_self_hosted` DOM
 	 * so the theme's existing CSS (border-radius, shadow, aspect-ratio classes)
 	 * applies without the plugin re-styling anything.
+	 * Built-in version of pkwy_mux_render_inline_player().
 	 */
-	private static function render_inline_self_hosted( $post_id, $playback_id, $media_type, $args ) {
+	public static function default_inline_player( $post_id, $playback_id, $media_type, $args = array() ) {
 
+		$args = wp_parse_args( $args, self::default_args() );
 		$audio_chrome = ( 'audio' === $media_type );
 		$attrs = self::common_player_attrs( $post_id, $playback_id, $args, $audio_chrome );
 
@@ -303,6 +323,7 @@ class Render {
 		if ( '' !== (string) $args['class'] ) {
 			$el_classes[] = sanitize_html_class( $args['class'] );
 		}
+		$el_classes = Extend::filter( 'pkwy_mux_player_classes', $el_classes, $post_id, $args );
 
 		$style = self::color_css_vars( $args );
 		$effective_type = $audio_chrome ? 'audio' : 'video';
@@ -352,64 +373,65 @@ class Render {
 		}
 
 		// Poster.
-		$poster = self::resolve_image( $args['poster'], $playback_id, $post_id );
+		$poster = self::poster_url( $post_id, $playback_id, array( 'override' => $args['poster'], 'context' => 'player' ) );
 
 		$bool = function ( $v ) {
 			return ( true === $v || 'true' === $v || '1' === $v || 1 === $v );
 		};
 
 		$attrs = array();
-		$attrs[] = 'playback-id="' . esc_attr( $playback_id ) . '"';
-		$attrs[] = 'stream-type="on-demand"';
+		$attrs['playback-id'] = $playback_id;
+		$attrs['stream-type'] = 'on-demand';
 		// Hide the playback-rate button. Mux Player hides the rate selector
 		// when the `playbackrates` list has fewer than 2 values, so we set it
 		// to a single rate. (CSS ::part() rules are kept as a fallback in
 		// player.css for any version that ignores this.)
-		$attrs[] = 'playbackrates="1"';
-		$attrs[] = 'class="pkwy-mux-no-rate"';
+		$attrs['playbackrates'] = '1';
+		$attrs['class'] = 'pkwy-mux-no-rate';
 		if ( $audio_chrome ) {
-			$attrs[] = 'audio';
+			$attrs['audio'] = true;
 		}
 		if ( $bool( $args['autoplay'] ) ) {
-			$attrs[] = 'autoplay';
+			$attrs['autoplay'] = true;
 		}
 		if ( $bool( $args['muted'] ) || $bool( $args['autoplay'] ) ) {
 			// Browsers block autoplay-with-sound; force muted when autoplay is on.
-			$attrs[] = 'muted';
+			$attrs['muted'] = true;
 		}
 		if ( $bool( $args['loop'] ) ) {
-			$attrs[] = 'loop';
+			$attrs['loop'] = true;
 		}
 		if ( ! $bool( $args['captions'] ) ) {
-			$attrs[] = 'no-captions';
+			$attrs['no-captions'] = true;
 		}
 		if ( ! $audio_chrome && '' !== $poster ) {
-			$attrs[] = 'poster="' . esc_url( $poster ) . '"';
+			$attrs['poster'] = $poster;
 		}
 		if ( '' !== $env_key ) {
-			$attrs[] = 'metadata-env-key="' . esc_attr( $env_key ) . '"';
+			$attrs['metadata-env-key'] = $env_key;
 		}
-		$attrs[] = 'metadata-video-id="' . esc_attr( (string) $post_id ) . '"';
+		$attrs['metadata-video-id'] = (string) $post_id;
 		if ( '' !== $title ) {
-			$attrs[] = 'metadata-video-title="' . esc_attr( $title ) . '"';
+			$attrs['metadata-video-title'] = $title;
 		}
 		if ( '' !== $series ) {
-			$attrs[] = 'metadata-video-series="' . esc_attr( $series ) . '"';
+			$attrs['metadata-video-series'] = $series;
 		}
-		$attrs[] = 'metadata-viewer-user-id="' . esc_attr( $viewer ) . '"';
+		$attrs['metadata-viewer-user-id'] = $viewer;
 
 		// Resolution constraints. mux-player attribute names use hyphens
 		// (kebab-case); for raw HLS URLs the equivalent params use underscores.
 		$max_res = self::sanitize_resolution( $args['max_resolution'] );
 		$min_res = self::sanitize_resolution( $args['min_resolution'] );
 		if ( '' !== $max_res ) {
-			$attrs[] = 'max-resolution="' . esc_attr( $max_res ) . '"';
+			$attrs['max-resolution'] = $max_res;
 		}
 		if ( '' !== $min_res ) {
-			$attrs[] = 'min-resolution="' . esc_attr( $min_res ) . '"';
+			$attrs['min-resolution'] = $min_res;
 		}
 
-		return implode( ' ', $attrs );
+		$attrs = Extend::filter( 'pkwy_mux_player_attributes', $attrs, $post_id, $args );
+		return Extend::attributes( $attrs, array( 'poster' ) );
 	}
 
 	/**
@@ -470,9 +492,38 @@ class Render {
 	}
 
 	/**
-	 * Pick a poster URL from: explicit override, ACF custom poster, MUX thumbnail.
+	 * The still image for a stream. Every place that shows one asks here.
+	 *
+	 * @param array $args Optional:
+	 *   - override   string|int  a URL or attachment ID to use first
+	 *   - sources    string[]    where to look, in order: custom (the stream's poster
+	 *                            field), featured (its featured image), mux (a video frame)
+	 *   - width      int         width of a Mux frame, default 1920
+	 *   - context    string      player, lightbox_preview, background or archive
+	 *   - media_type string      default: the stream's own; audio has no Mux frame
+	 * @return string URL or ''.
 	 */
-	private static function resolve_image( $override, $playback_id, $post_id ) {
+	public static function poster_url( $post_id, $playback_id, $args = array() ) {
+		$args = wp_parse_args( $args, self::poster_defaults() );
+		$url  = Extend::call( 'pkwy_mux_get_poster_url', array( $post_id, $playback_id, $args ), array( __CLASS__, 'default_poster_url' ) );
+		return Extend::filter( 'pkwy_mux_poster_url', $url, $post_id, $args );
+	}
+
+	private static function poster_defaults() {
+		return array(
+			'override'   => '',
+			'sources'    => array( 'custom', 'featured', 'mux' ),
+			'width'      => 1920,
+			'context'    => 'player',
+			'media_type' => '',
+		);
+	}
+
+	/** Built-in version of pkwy_mux_get_poster_url(). */
+	public static function default_poster_url( $post_id, $playback_id = '', $args = array() ) {
+
+		$args     = wp_parse_args( $args, self::poster_defaults() );
+		$override = $args['override'];
 
 		if ( '' !== (string) $override ) {
 			if ( is_numeric( $override ) ) {
@@ -483,26 +534,29 @@ class Render {
 			}
 		}
 
-		// ACF custom poster on the Stream post.
-		$acf_poster = get_post_meta( $post_id, 'pkwy_stream_poster', true );
-		if ( '' !== (string) $acf_poster ) {
-			$src = wp_get_attachment_image_url( (int) $acf_poster, 'large' );
+		if ( in_array( 'custom', $args['sources'], true ) ) {
+			$custom = (int) get_post_meta( $post_id, 'pkwy_stream_poster', true );
+			$src    = $custom > 0 ? wp_get_attachment_image_url( $custom, 'large' ) : '';
 			if ( $src ) { return $src; }
 		}
 
-		// Featured image.
-		if ( has_post_thumbnail( $post_id ) ) {
+		if ( in_array( 'featured', $args['sources'], true ) && has_post_thumbnail( $post_id ) ) {
 			$src = get_the_post_thumbnail_url( $post_id, 'large' );
 			if ( $src ) { return $src; }
 		}
 
-		// MUX-generated thumbnail (only meaningful for video).
-		$media_type = (string) get_post_meta( $post_id, PKWY_MUX_META_MEDIA_TYPE, true );
+		if ( ! in_array( 'mux', $args['sources'], true ) ) {
+			return '';
+		}
+		$media_type = '' !== $args['media_type'] ? $args['media_type'] : (string) get_post_meta( $post_id, PKWY_MUX_META_MEDIA_TYPE, true );
 		if ( 'audio' === $media_type ) {
 			return '';
 		}
+		if ( '' === (string) $playback_id ) {
+			$playback_id = (string) get_post_meta( $post_id, PKWY_MUX_META_PLAYBACK_ID, true );
+		}
 		return self::mux_thumbnail_url( $playback_id, array(
-			'width'    => 1920,
+			'width'    => $args['width'],
 			'time'     => self::stream_thumb_time( $post_id ),
 			'fit_mode' => self::stream_thumb_fit( $post_id ),
 		) );
@@ -539,6 +593,7 @@ class Render {
 			'fps'      => 15,
 		);
 		$args = array_merge( $defaults, $args );
+		$args = array_merge( $defaults, Extend::filter( 'pkwy_mux_thumbnail_args', $args, $playback_id ) );
 
 		$endpoint = $args['animated'] ? 'animated.webp' : 'thumbnail.webp';
 		$qs       = array();

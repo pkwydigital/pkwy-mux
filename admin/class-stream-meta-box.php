@@ -272,6 +272,7 @@ class Stream_Meta_Box {
 		delete_post_meta( $post_id, PKWY_MUX_META_CREATED_AT );
 		delete_post_meta( $post_id, PKWY_MUX_META_STATUS );
 		delete_post_meta( $post_id, PKWY_MUX_META_ERROR );
+		do_action( 'pkwy_mux_stream_deleted', $post_id, $asset_id, 'admin' );
 
 		$this->set_notice( 'success', sprintf(
 			/* translators: %s asset id */

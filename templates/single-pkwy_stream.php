@@ -45,6 +45,7 @@ while ( have_posts() ) :
 
 	<div class="pkwy-mux-single-wrap <?php echo esc_attr( $mtype_class ); ?>">
 
+		<?php do_action( 'pkwy_mux_before_title', $post_id, PKWY_MUX_CPT_STREAM ); ?>
 		<!-- 1. Title section: container-bound -->
 		<div class="container-wrap pkwy-mux-single__top">
 			<div class="container main-content">
@@ -76,7 +77,9 @@ while ( have_posts() ) :
 				</div>
 			</div>
 		</div>
+		<?php do_action( 'pkwy_mux_after_title', $post_id, PKWY_MUX_CPT_STREAM ); ?>
 
+		<?php do_action( 'pkwy_mux_before_player', $post_id, PKWY_MUX_CPT_STREAM ); ?>
 		<!-- 2. Player section: full-width breakout -->
 		<?php if ( '' !== $playback_id ) : ?>
 			<div class="pkwy-mux-single__player-wrap">
@@ -113,7 +116,9 @@ while ( have_posts() ) :
 				</div>
 			</div>
 		<?php endif; ?>
+		<?php do_action( 'pkwy_mux_after_player', $post_id, PKWY_MUX_CPT_STREAM ); ?>
 
+		<?php do_action( 'pkwy_mux_before_body', $post_id, PKWY_MUX_CPT_STREAM ); ?>
 		<!-- 3. Body section: container-bound — WPBakery rows in the_content
 		     rely on this wrapper to honor their In Container vs Full Width setting. -->
 		<?php
@@ -152,6 +157,7 @@ while ( have_posts() ) :
 				</div>
 			</div>
 		<?php endif; ?>
+		<?php do_action( 'pkwy_mux_after_body', $post_id, PKWY_MUX_CPT_STREAM ); ?>
 
 	</div>
 

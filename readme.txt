@@ -4,7 +4,7 @@ Tags: mux, video, audio, salient, wpbakery, hls
 Requires at least: 6.4
 Tested up to: 6.7
 Requires PHP: 8.1
-Stable tag: 0.13.6
+Stable tag: 0.14.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,14 @@ Yes. The plugin auto-injects the wrapper if Salient didn't render one.
 No. Background audio is generally bad UX, so audio streams are blocked from background contexts with an editor-only inline notice.
 
 == Changelog ==
+
+= 0.14.0 =
+* Add: filters and actions for players, posters, lightboxes, background videos, playlists, transcripts, templates, post types, uploads and captions, usable from a theme's functions.php or another plugin. The full list with examples is in HOOKS.md.
+* Add: seven rendering functions a site can replace by declaring its own, such as `pkwy_mux_render_player()`.
+* Add: `pkwy_mux_stream_ready`, `pkwy_mux_stream_errored` and `pkwy_mux_stream_deleted` actions, each run once per change.
+* Add: browser events `pkwy-mux:ready`, `pkwy-mux:background-attached` and `pkwy-mux:carousel-change`.
+* Fix: a stream no longer shows as ready when MUX sends an update while it is still encoding.
+* Fix: generated captions in a language other than English are no longer named "English".
 
 = 0.13.6 =
 * Add: the plugin updates itself from its GitHub releases. Only releases signed by Parkway Digital are installed. To opt a site out, add `define( 'PKWY_MUX_NO_AUTO_UPDATE', true );` to wp-config.php.

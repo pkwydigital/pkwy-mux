@@ -149,7 +149,7 @@ class Transcript {
 	 * Render the toggle + transcript region for a stream.
 	 *
 	 * @param int   $post_id Stream post ID.
-	 * @param array $args    [link_text, class]
+	 * @param array $args    See default_args().
 	 * @return string
 	 */
 	public static function render( $post_id, $args = array() ) {
@@ -167,14 +167,35 @@ class Transcript {
 			);
 		}
 
-		$args = wp_parse_args(
-			$args,
-			array(
-				'link_text' => '',
-				'class'     => '',
-				'style'     => 'link',
-			)
+		$defaults = self::default_args();
+		$args     = wp_parse_args( $args, $defaults );
+		$args     = wp_parse_args( Extend::filter( 'pkwy_mux_transcript_args', $args, $post_id ), $defaults );
+
+		$html = Extend::call( 'pkwy_mux_render_transcript', array( $post_id, $transcript, $args ), array( __CLASS__, 'default_html' ) );
+		return Extend::filter( 'pkwy_mux_transcript_html', $html, $post_id, $args );
+	}
+
+	private static function default_args() {
+		$settings = Plugin::settings();
+		return array(
+			'link_text'   => '',      // '' = built from the title and duration
+			'class'       => '',
+			'style'       => 'link',  // 'link' | 'chrome'
+			'show_title'  => '0' !== (string) $settings['show_transcript_title'],
+			'heading'     => '',      // '' = "Transcript: <title>"
+			'heading_tag' => 'h3',    // h2 to h6
+			'close_text'  => __( 'Close transcript', 'pkwy-mux' ),
 		);
+	}
+
+	/** Built-in version of pkwy_mux_render_transcript(). */
+	public static function default_html( $post_id, $transcript = null, $args = array() ) {
+
+		$post_id = (int) $post_id;
+		$args    = wp_parse_args( $args, self::default_args() );
+		if ( null === $transcript ) {
+			$transcript = self::get_transcript_html( $post_id );
+		}
 
 		$style = ( 'chrome' === $args['style'] ) ? 'chrome' : 'link';
 
@@ -203,7 +224,7 @@ class Transcript {
 
 		// `aria-label` on the panel — uses the title plainly so SR users
 		// know what they entered. esc_attr handles quoting.
-		$panel_label = sprintf(
+		$panel_label = '' !== (string) $args['heading'] ? (string) $args['heading'] : sprintf(
 			/* translators: %s stream title */
 			__( 'Transcript: %s', 'pkwy-mux' ),
 			$title
@@ -247,15 +268,15 @@ class Transcript {
 		);
 		// The region's aria-label carries the same text, so hiding the visible
 		// heading does not leave the region unnamed.
-		$settings = Plugin::settings();
-		if ( '0' !== (string) $settings['show_transcript_title'] ) {
-			$out .= '<h3 class="pkwy-mux-transcript-title">' . esc_html( $panel_label ) . '</h3>';
+		if ( $args['show_title'] ) {
+			$tag  = in_array( $args['heading_tag'], array( 'h2', 'h3', 'h4', 'h5', 'h6' ), true ) ? $args['heading_tag'] : 'h3';
+			$out .= '<' . $tag . ' class="pkwy-mux-transcript-title">' . esc_html( $panel_label ) . '</' . $tag . '>';
 		}
 		$out .= '<div class="pkwy-mux-transcript-body">' . $transcript . '</div>';
 		$out .= sprintf(
 			'<button type="button" class="pkwy-mux-transcript-close" aria-controls="%1$s" data-pkwy-mux-transcript-closer>%2$s</button>',
 			esc_attr( $panel_id ),
-			esc_html__( 'Close transcript', 'pkwy-mux' )
+			esc_html( $args['close_text'] )
 		);
 		$out .= '</div>';
 

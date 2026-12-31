@@ -312,7 +312,7 @@
 		btn.textContent = pkwyMuxStream.i18n.captionsRequesting || 'Requesting…';
 		api('/stream/' + pid + '/captions', {
 			method: 'POST',
-			body: JSON.stringify({ language_code: 'en' })
+			body: '{}' // the server picks the language (pkwy_mux_caption_language)
 		}).then(function (resp) {
 			flashFeedback(
 				resp && resp.note === 'already-exists'

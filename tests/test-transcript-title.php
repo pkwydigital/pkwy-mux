@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/../includes/class-extend.php';
 require_once __DIR__ . '/../includes/class-plugin.php';
 require_once __DIR__ . '/../includes/class-transcript.php';
 require_once __DIR__ . '/../admin/class-admin.php';

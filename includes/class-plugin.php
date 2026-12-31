@@ -11,6 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Here as well as in the main file, so a hand upload that is half done still loads.
+require_once __DIR__ . '/class-extend.php';
+
 class Plugin {
 
 	private static $instance = null;

@@ -278,6 +278,8 @@ class VC_Extensions {
 
 		// WPBakery serializes multiselect as comma-separated string ids.
 		$ids = array_filter( array_map( 'intval', explode( ',', (string) $attr[ self::PARAM_NAME ] ) ) );
+		$ids = \PKWY_MUX\Extend::filter( 'pkwy_mux_random_pool', $ids, $tag, $attr );
+		$ids = array_filter( array_map( 'intval', array_filter( $ids, 'is_scalar' ) ) );
 		if ( empty( $ids ) ) {
 			return $output;
 		}
@@ -331,13 +333,18 @@ class VC_Extensions {
 		// Element shape mirrors pkwy-mux's inject_row_background output so
 		// pkwy-mux's CSS, HLS.js attach, and visibility-pause behavior all
 		// apply unchanged.
-		$res_attr = '' !== $row_max_res ? ' data-pkwy-mux-max-resolution="' . esc_attr( $row_max_res ) . '"' : '';
-		$mux_video = sprintf(
-			'<video class="nectar-video-bg pkwy-mux-bg" data-pkwy-mux-randomizer-pool="%1$s"%2$s%3$s width="1800" height="700" preload="auto" loop autoplay muted playsinline></video>',
-			esc_attr( wp_json_encode( $pool ) ),
-			'' !== $poster ? ' poster="' . esc_attr( $poster ) . '"' : '',
-			$res_attr
+		$attributes = array(
+			'class'                         => 'nectar-video-bg pkwy-mux-bg',
+			'data-pkwy-mux-randomizer-pool' => wp_json_encode( $pool ),
 		);
+		if ( '' !== $poster ) {
+			$attributes['poster'] = $poster;
+		}
+		if ( '' !== $row_max_res ) {
+			$attributes['data-pkwy-mux-max-resolution'] = $row_max_res;
+		}
+		$attributes += \PKWY_MUX\VC_Salient_Extensions::background_defaults();
+		$mux_video   = \PKWY_MUX\VC_Salient_Extensions::background_video( $attributes, array( 'type' => 'random_pool', 'stream_id' => 0, 'tag' => $tag, 'attr' => $attr ) );
 
 		// Force-enqueue our randomizer JS (which depends on pkwy-mux-public,
 		// so that gets pulled in too).
@@ -348,7 +355,7 @@ class VC_Extensions {
 		// own video fields → swap it.
 		$re_video = '#<video\b[^>]*class="[^"]*\bnectar-video-bg\b[^"]*"[^>]*>.*?</video>#si';
 		if ( preg_match( $re_video, $output ) ) {
-			$replaced = preg_replace( $re_video, $mux_video, $output, 1 );
+			$replaced = preg_replace_callback( $re_video, function () use ( $mux_video ) { return $mux_video; }, $output, 1 );
 			if ( null !== $replaced && $replaced !== $output ) {
 				return $replaced;
 			}
@@ -369,7 +376,7 @@ class VC_Extensions {
 			: '#(<div\b[^>]*class="[^"]*\bfull-width-section\b[^"]*"[^>]*>)#i';
 
 		$count    = 0;
-		$replaced = preg_replace( $re_open, '$1' . $wrapper, $output, 1, $count );
+		$replaced = preg_replace_callback( $re_open, function ( $m ) use ( $wrapper ) { return $m[1] . $wrapper; }, $output, 1, $count );
 		if ( $count > 0 && null !== $replaced ) {
 			return $replaced;
 		}
@@ -389,25 +396,8 @@ class VC_Extensions {
 			if ( '' === $pb ) {
 				continue;
 			}
-			// ACF custom poster on the stream wins.
-			$override = get_post_meta( $sid, 'pkwy_stream_poster', true );
-			if ( '' !== (string) $override ) {
-				$src = wp_get_attachment_image_url( (int) $override, 'large' );
-				if ( $src ) {
-					return $src;
-				}
-			}
-			if ( has_post_thumbnail( $sid ) ) {
-				$src = (string) get_the_post_thumbnail_url( $sid, 'large' );
-				if ( '' !== $src ) {
-					return $src;
-				}
-			}
-			return \PKWY_MUX\Render::mux_thumbnail_url( $pb, array(
-				'width'    => 1920,
-				'time'     => \PKWY_MUX\Render::stream_thumb_time( $sid ),
-				'fit_mode' => \PKWY_MUX\Render::stream_thumb_fit( $sid ),
-			) );
+			// 'video': the frame comes from whichever stream is first, as it always has.
+			return \PKWY_MUX\Render::poster_url( $sid, $pb, array( 'context' => 'background', 'media_type' => 'video' ) );
 		}
 		return '';
 	}

@@ -8,9 +8,7 @@ require_once __DIR__ . '/bootstrap.php';
 define( 'PKWY_MUX_DIR', dirname( __DIR__ ) . '/' );
 define( 'PKWY_MUX_URL', 'https://example.test/wp-content/plugins/pkwy-mux/' );
 define( 'PKWY_MUX_VERSION', '9.9.9' );
-$GLOBALS['hooked'] = array();
-function add_action( $h, $c, $p = 10, $a = 1 ) { $GLOBALS['hooked'][] = $h; }
-function add_filter( $h, $c, $p = 10, $a = 1 ) { $GLOBALS['hooked'][] = $h; }
+require_once __DIR__ . '/hooks.php';
 $GLOBALS['scripts'] = array();
 function wp_script_is( $h, $s = '' ) { return isset( $GLOBALS['scripts'][ $h ] ); }
 function wp_register_script( $h, $src, $deps, $ver, $footer ) { $GLOBALS['scripts'][ $h ] = array( $src, $deps, $ver ); }

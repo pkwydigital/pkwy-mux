@@ -38,7 +38,7 @@ if ( ! function_exists( 'nectar_portfolio_video_popup_link' ) ) {
 					);
 					$markup = \PKWY_MUX\Render::stream( $stream_id, $render_args );
 					if ( '' !== $markup ) {
-						return $markup;
+						return \PKWY_MUX\Extend::filter( 'pkwy_mux_portfolio_popup_html', $markup, $stream_id, $post, (string) $project_style );
 					}
 				}
 				// Stream found but not playable yet — fall through to Salient's

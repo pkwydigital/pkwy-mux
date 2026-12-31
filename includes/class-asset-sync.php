@@ -64,8 +64,7 @@ class Asset_Sync {
 				update_post_meta( $post_id, PKWY_MUX_META_ASSET_ID, $asset_id );
 				update_post_meta( $post_id, PKWY_MUX_META_STATUS, 'asset_created' );
 			} elseif ( isset( $upload['status'] ) && 'errored' === $upload['status'] ) {
-				update_post_meta( $post_id, PKWY_MUX_META_STATUS, 'errored' );
-				update_post_meta( $post_id, PKWY_MUX_META_ERROR, 'upload errored' );
+				Webhook_Handler::mark_errored( $post_id, 'upload errored', $upload );
 				return true;
 			} else {
 				return false;
@@ -88,8 +87,7 @@ class Asset_Sync {
 		}
 		if ( 'errored' === $status ) {
 			$err = isset( $asset['errors'][0]['messages'][0] ) ? wp_strip_all_tags( $asset['errors'][0]['messages'][0] ) : 'asset error';
-			update_post_meta( $post_id, PKWY_MUX_META_STATUS, 'errored' );
-			update_post_meta( $post_id, PKWY_MUX_META_ERROR, $err );
+			Webhook_Handler::mark_errored( $post_id, $err, $asset );
 			return true;
 		}
 
@@ -99,7 +97,7 @@ class Asset_Sync {
 	}
 
 	private static function find_pending_streams() {
-		$q = new \WP_Query( array(
+		$args = array(
 			'post_type'      => PKWY_MUX_CPT_STREAM,
 			'post_status'    => 'any',
 			'posts_per_page' => 50,
@@ -126,7 +124,14 @@ class Asset_Sync {
 					'compare' => 'IN',
 				),
 			),
-		) );
+		);
+		$filtered = apply_filters( 'pkwy_mux_sync_query_args', $args );
+		$args     = is_array( $filtered ) ? $filtered : $args;
+		// The caller needs stream IDs, whatever else changed.
+		$args['post_type'] = PKWY_MUX_CPT_STREAM;
+		$args['fields']    = 'ids';
+
+		$q = new \WP_Query( $args );
 		return ! empty( $q->posts ) ? $q->posts : array();
 	}
 }

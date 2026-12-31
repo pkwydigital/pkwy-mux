@@ -147,8 +147,7 @@ class Webhook_Handler {
 			case 'video.upload.errored':
 			case 'video.upload.cancelled':
 				$err = isset( $data['error']['message'] ) ? wp_strip_all_tags( $data['error']['message'] ) : 'upload error';
-				update_post_meta( $post_id, PKWY_MUX_META_STATUS, 'errored' );
-				update_post_meta( $post_id, PKWY_MUX_META_ERROR, $err );
+				self::mark_errored( $post_id, $err, $data );
 				break;
 
 			case 'video.asset.created':
@@ -160,13 +159,22 @@ class Webhook_Handler {
 				break;
 
 			case 'video.asset.errored':
-			case 'video.asset.deleted':
 				$err = isset( $data['errors'][0]['messages'][0] ) ? wp_strip_all_tags( $data['errors'][0]['messages'][0] ) : 'asset error';
-				if ( 'video.asset.deleted' === $type ) {
-					$err = 'asset deleted';
-				}
+				self::mark_errored( $post_id, $err, $data );
+				break;
+
+			case 'video.asset.deleted':
+				// WordPress clears the asset ID when it does the deleting, so an
+				// ID still here means the asset went away at Mux.
+				$asset_id = isset( $data['id'] ) ? sanitize_text_field( $data['id'] ) : '';
+				$is_news  = '' !== $asset_id
+					&& $asset_id === (string) get_post_meta( $post_id, PKWY_MUX_META_ASSET_ID, true )
+					&& 'asset deleted' !== (string) get_post_meta( $post_id, PKWY_MUX_META_ERROR, true );
 				update_post_meta( $post_id, PKWY_MUX_META_STATUS, 'errored' );
-				update_post_meta( $post_id, PKWY_MUX_META_ERROR, $err );
+				update_post_meta( $post_id, PKWY_MUX_META_ERROR, 'asset deleted' );
+				if ( $is_news ) {
+					do_action( 'pkwy_mux_stream_deleted', $post_id, $asset_id, 'mux' );
+				}
 				break;
 
 			// Captions / track lifecycle. Mux fires `created` when a track
@@ -340,8 +348,43 @@ class Webhook_Handler {
 			update_post_meta( $post_id, PKWY_MUX_META_STATIC_RENDS, sanitize_text_field( (string) $data['static_renditions']['status'] ) );
 		}
 
-		update_post_meta( $post_id, PKWY_MUX_META_STATUS, 'ready' );
+		// Mux also sends updates while it is still encoding. Those carry details
+		// worth keeping, but the stream is not ready yet.
+		if ( isset( $data['status'] ) && 'ready' !== $data['status'] ) {
+			return;
+		}
 		delete_post_meta( $post_id, PKWY_MUX_META_ERROR );
+		if ( self::change_status( $post_id, 'ready' ) ) {
+			do_action( 'pkwy_mux_stream_ready', $post_id, $data );
+		}
+	}
+
+	/** Record a failure and announce it once. */
+	public static function mark_errored( $post_id, $message, array $data = array() ) {
+		update_post_meta( $post_id, PKWY_MUX_META_ERROR, $message );
+		if ( self::change_status( $post_id, 'errored' ) ) {
+			do_action( 'pkwy_mux_stream_errored', (int) $post_id, $message, $data );
+		}
+	}
+
+	/**
+	 * Set the status. True only for the one request that changed it: a webhook
+	 * and a sync can report the same thing at the same moment, so the write
+	 * names the value it replaces and a loser looks again.
+	 */
+	private static function change_status( $post_id, $new ) {
+		for ( $i = 0; $i < 3; $i++ ) {
+			wp_cache_delete( $post_id, 'post_meta' );
+			$old = (string) get_post_meta( $post_id, PKWY_MUX_META_STATUS, true );
+			if ( $new === $old ) {
+				return false;
+			}
+			if ( update_post_meta( $post_id, PKWY_MUX_META_STATUS, $new, $old ) ) {
+				return true;
+			}
+		}
+		update_post_meta( $post_id, PKWY_MUX_META_STATUS, $new );
+		return false;
 	}
 
 	/**

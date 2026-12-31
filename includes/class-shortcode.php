@@ -126,84 +126,136 @@ class Shortcode {
 			return '';
 		}
 
-		// ACF repeater rows.
-		$rows = function_exists( 'get_field' ) ? get_field( 'pkwy_playlist_items', $post_id ) : array();
-		if ( ! is_array( $rows ) || empty( $rows ) ) {
+		$items = self::playlist_items(
+			$post_id,
+			array(
+				'display'  => sanitize_key( $atts['display'] ),
+				'autoplay' => self::bool( $atts['autoplay'] ),
+				'muted'    => self::bool( $atts['muted'] ),
+				'loop'     => self::bool( $atts['loop'] ),
+			)
+		);
+		if ( ! $items && ! self::playlist_rows( $post_id ) ) {
 			return '';
 		}
 
-		$layout  = sanitize_key( $atts['layout'] );
-		if ( ! in_array( $layout, array( 'vertical', 'grid', 'carousel' ), true ) ) {
-			$layout = 'vertical';
+		$atts = self::playlist_atts( $atts );
+		$html = Extend::call( 'pkwy_mux_render_playlist', array( $post_id, $items, $atts ), array( __CLASS__, 'default_playlist' ) );
+		return Extend::filter( 'pkwy_mux_playlist_html', $html, $post_id, $items, $atts );
+	}
+
+	/** Layout settings, checked and typed. Safe to run twice. */
+	private static function playlist_atts( $atts ) {
+		$atts = wp_parse_args( $atts, array(
+			'layout'      => 'vertical',
+			'columns'     => 2,
+			'class'       => '',
+			'show_arrows' => true,
+			'show_dots'   => true,
+			'item_min'    => 280,
+		) );
+		$atts['layout'] = sanitize_key( $atts['layout'] );
+		if ( ! in_array( $atts['layout'], array( 'vertical', 'grid', 'carousel' ), true ) ) {
+			$atts['layout'] = 'vertical';
 		}
-		$columns  = max( 1, min( 6, (int) $atts['columns'] ) );
-		$item_min = max( 160, min( 800, (int) $atts['item_min'] ) );
+		$atts['columns']     = max( 1, min( 6, (int) $atts['columns'] ) );
+		$atts['item_min']    = max( 160, min( 800, (int) $atts['item_min'] ) );
+		$atts['show_arrows'] = self::bool( $atts['show_arrows'] );
+		$atts['show_dots']   = self::bool( $atts['show_dots'] );
+		return $atts;
+	}
+
+	/** The playlist's ACF repeater rows. */
+	private static function playlist_rows( $playlist_id ) {
+		$rows = function_exists( 'get_field' ) ? get_field( 'pkwy_playlist_items', $playlist_id ) : array();
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * The streams in a playlist, after the pkwy_mux_playlist_items filter.
+	 *
+	 * @param array $base Render args for rows that do not set their own.
+	 * @return array[] Each: stream_id, title, args (for Render::stream()).
+	 */
+	public static function playlist_items( $playlist_id, $base = array() ) {
+		$base  = wp_parse_args( $base, array( 'display' => 'auto', 'autoplay' => false, 'muted' => false, 'loop' => false ) );
+		$items = array();
+		foreach ( self::playlist_rows( $playlist_id ) as $row ) {
+			$stream_id = isset( $row['stream'] ) ? (int) $row['stream'] : 0;
+			if ( $stream_id <= 0 ) { continue; }
+
+			$override = isset( $row['display_override'] ) ? sanitize_key( $row['display_override'] ) : 'inherit';
+			$args     = array( 'display' => ( 'inherit' === $override ) ? $base['display'] : $override );
+			foreach ( array( 'autoplay', 'muted', 'loop' ) as $key ) {
+				$args[ $key ] = isset( $row[ $key ] ) ? (bool) $row[ $key ] : $base[ $key ];
+			}
+			$items[] = array( 'stream_id' => $stream_id, 'title' => get_the_title( $stream_id ), 'args' => $args );
+		}
+
+		return self::complete_items( Extend::filter( 'pkwy_mux_playlist_items', $items, $playlist_id ), $base );
+	}
+
+	/** Fill in missing titles and args, and drop anything that is not a stream. */
+	private static function complete_items( $items, $base = array() ) {
+		$out = array();
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) || empty( $item['stream_id'] ) || (int) $item['stream_id'] <= 0 ) { continue; }
+			$item['stream_id'] = (int) $item['stream_id'];
+			$item['title']     = isset( $item['title'] ) ? (string) $item['title'] : get_the_title( $item['stream_id'] );
+			$item['args']      = isset( $item['args'] ) && is_array( $item['args'] ) ? array_merge( $base, $item['args'] ) : $base;
+			$out[] = $item;
+		}
+		return $out;
+	}
+
+	/** Built-in version of pkwy_mux_render_playlist(). */
+	public static function default_playlist( $playlist_id, $items = null, $atts = array() ) {
+
+		$atts = self::playlist_atts( $atts );
+		if ( ! is_array( $items ) ) {
+			$items = self::playlist_items( $playlist_id );
+		}
+		$items = self::complete_items( $items );
 
 		$wrapper_classes = array(
 			'pkwy-mux-playlist',
-			'pkwy-mux-playlist--' . $layout,
+			'pkwy-mux-playlist--' . $atts['layout'],
 		);
-		if ( 'grid' === $layout ) {
-			$wrapper_classes[] = 'pkwy-mux-playlist--cols-' . $columns;
+		if ( 'grid' === $atts['layout'] ) {
+			$wrapper_classes[] = 'pkwy-mux-playlist--cols-' . $atts['columns'];
 		}
 		if ( '' !== (string) $atts['class'] ) {
 			$wrapper_classes[] = sanitize_html_class( $atts['class'] );
 		}
 
-		$base_args = array(
-			'autoplay' => self::bool( $atts['autoplay'] ),
-			'muted'    => self::bool( $atts['muted'] ),
-			'loop'     => self::bool( $atts['loop'] ),
-		);
-		$base_display = sanitize_key( $atts['display'] );
-
-		// Build the items HTML once — it's the same regardless of layout.
+		// Build the items HTML once, it's the same regardless of layout.
 		$items_html = '';
-		$item_count = 0;
-		foreach ( $rows as $row ) {
-			$stream_id = isset( $row['stream'] ) ? (int) $row['stream'] : 0;
-			if ( $stream_id <= 0 ) { continue; }
-
-			$override = isset( $row['display_override'] ) ? sanitize_key( $row['display_override'] ) : 'inherit';
-			$display  = ( 'inherit' === $override ) ? $base_display : $override;
-
-			$item_args = array_merge(
-				$base_args,
-				array(
-					'display'  => $display,
-					'autoplay' => isset( $row['autoplay'] ) ? (bool) $row['autoplay'] : $base_args['autoplay'],
-					'muted'    => isset( $row['muted'] )    ? (bool) $row['muted']    : $base_args['muted'],
-					'loop'     => isset( $row['loop'] )     ? (bool) $row['loop']     : $base_args['loop'],
-				)
-			);
-
-			$title = get_the_title( $stream_id );
-
-			$items_html .= '<li class="pkwy-mux-playlist__item" role="group" aria-roledescription="slide" aria-label="' . esc_attr( sprintf(
+		foreach ( $items as $item ) {
+			$html = '<li class="pkwy-mux-playlist__item" role="group" aria-roledescription="slide" aria-label="' . esc_attr( sprintf(
 				/* translators: %s stream title */
 				__( 'Slide: %s', 'pkwy-mux' ),
-				$title
+				$item['title']
 			) ) . '">';
-			if ( '' !== $title ) {
-				$items_html .= '<h4 class="pkwy-mux-playlist__title">' . esc_html( $title ) . '</h4>';
+			if ( '' !== $item['title'] ) {
+				$html .= '<h4 class="pkwy-mux-playlist__title">' . esc_html( $item['title'] ) . '</h4>';
 			}
-			$items_html .= Render::stream( $stream_id, $item_args );
-			$items_html .= '</li>';
-			$item_count++;
+			$html .= Render::stream( $item['stream_id'], $item['args'] );
+			$html .= '</li>';
+			$items_html .= Extend::filter( 'pkwy_mux_playlist_item_html', $html, $item, $playlist_id );
 		}
 
-		if ( 'carousel' === $layout ) {
+		if ( 'carousel' === $atts['layout'] ) {
 			return self::wrap_carousel(
 				$wrapper_classes,
 				$items_html,
-				$item_count,
-				$item_min,
-				self::bool( $atts['show_arrows'] ),
-				self::bool( $atts['show_dots'] )
+				count( $items ),
+				$atts['item_min'],
+				$atts['show_arrows'],
+				$atts['show_dots']
 			);
 		}
 
-		$out  = '<div class="' . esc_attr( implode( ' ', $wrapper_classes ) ) . '" data-cols="' . esc_attr( (string) $columns ) . '">';
+		$out  = '<div class="' . esc_attr( implode( ' ', $wrapper_classes ) ) . '" data-cols="' . esc_attr( (string) $atts['columns'] ) . '">';
 		$out .= '<ol class="pkwy-mux-playlist__items">' . $items_html . '</ol>';
 		$out .= '</div>';
 		return $out;

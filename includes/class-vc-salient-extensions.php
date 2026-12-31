@@ -143,11 +143,21 @@ class VC_Salient_Extensions {
 
 	public function filter_shortcode_output( $output, $tag, $attr, $m ) {
 
-		if ( ! is_array( $attr ) || empty( $attr['pkwy_mux_stream'] ) ) {
-			return $output;
-		}
+		$is_background = in_array( $tag, array( 'vc_row', 'vc_section', 'full_width_section' ), true );
+		$attr          = is_array( $attr ) ? $attr : array();
+		$chosen        = isset( $attr['pkwy_mux_stream'] ) ? $attr['pkwy_mux_stream'] : '';
 
-		$stream_id = Render::resolve_post_id( $attr['pkwy_mux_stream'] );
+		if ( $is_background ) {
+			$stream_id = Render::resolve_post_id( $chosen );
+			$filtered  = apply_filters( 'pkwy_mux_background_stream_id', $stream_id, $tag, $attr );
+			if ( $filtered !== $stream_id && is_scalar( $filtered ) ) {
+				$stream_id = Render::resolve_post_id( $filtered );
+			}
+		} elseif ( empty( $chosen ) ) {
+			return $output;
+		} else {
+			$stream_id = Render::resolve_post_id( $chosen );
+		}
 		if ( $stream_id <= 0 ) {
 			return $output;
 		}
@@ -194,7 +204,7 @@ class VC_Salient_Extensions {
 
 		self::enqueue_bg_video_assets();
 
-		$poster = $this->resolve_poster( $stream_id, $playback_id );
+		$poster = Render::poster_url( $stream_id, $playback_id, array( 'context' => 'background' ) );
 
 		// Resolve max-resolution: per-row override → plugin default → none.
 		$row_max_res = isset( $attr['pkwy_mux_max_resolution'] ) ? Render::sanitize_resolution( $attr['pkwy_mux_max_resolution'] ) : '';
@@ -202,7 +212,6 @@ class VC_Salient_Extensions {
 			$settings    = Plugin::settings();
 			$row_max_res = isset( $settings['default_bg_max_resolution'] ) ? Render::sanitize_resolution( $settings['default_bg_max_resolution'] ) : '';
 		}
-		$res_attr = '' !== $row_max_res ? ' data-pkwy-mux-max-resolution="' . esc_attr( $row_max_res ) . '"' : '';
 
 		// Render a plain <video class="nectar-video-bg">, identical in shape
 		// to Salient's own video bg. Our public JS attaches HLS.js and
@@ -210,18 +219,25 @@ class VC_Salient_Extensions {
 		// attr below. We deliberately don't use <mux-video> here — Salient's
 		// CSS for .nectar-video-bg was written for native <video> and a Web
 		// Component host doesn't fully inherit it.
-		$mux_video = sprintf(
-			'<video class="nectar-video-bg pkwy-mux-bg" data-pkwy-mux-playback="%1$s"%3$s width="1800" height="700" preload="auto" loop autoplay muted playsinline%2$s></video>',
-			esc_attr( $playback_id ),
-			'' !== $poster ? ' poster="' . esc_attr( $poster ) . '"' : '',
-			$res_attr
+		$attributes = array(
+			'class'                  => 'nectar-video-bg pkwy-mux-bg',
+			'data-pkwy-mux-playback' => $playback_id,
 		);
+		if ( '' !== $row_max_res ) {
+			$attributes['data-pkwy-mux-max-resolution'] = $row_max_res;
+		}
+		$attributes += self::background_defaults();
+		if ( '' !== $poster ) {
+			$attributes['poster'] = $poster;
+		}
+		$mux_video = self::background_video( $attributes, array( 'type' => 'row', 'stream_id' => $stream_id, 'tag' => $tag, 'attr' => $attr ) );
 
 		// Path A: Salient rendered <video class="nectar-video-bg ..."> — swap.
 		// Match the whole element (greedy, but constrained by closing tag).
 		$re_video = '#<video\b[^>]*class="[^"]*\bnectar-video-bg\b[^"]*"[^>]*>.*?</video>#si';
 		if ( preg_match( $re_video, $output ) ) {
-			$replaced = preg_replace( $re_video, $mux_video, $output, 1 );
+			// A callback, so a $1 or a backslash in the video markup is printed as written.
+			$replaced = preg_replace_callback( $re_video, function () use ( $mux_video ) { return $mux_video; }, $output, 1 );
 			if ( null !== $replaced && $replaced !== $output ) {
 				return $replaced;
 			}
@@ -246,10 +262,10 @@ class VC_Salient_Extensions {
 		// positioning context.
 		if ( 'vc_row' === $tag ) {
 			$re_open  = '#(<div\b[^>]*class="[^"]*\bvc_row\b[^"]*"[^>]*>)#i';
-			$callback = null;
+			$callback = function ( $m ) use ( $wrapper ) { return $m[1] . $wrapper; };
 		} elseif ( 'full_width_section' === $tag ) {
 			$re_open  = '#(<div\b[^>]*class="[^"]*\bfull-width-section\b[^"]*"[^>]*>)#i';
-			$callback = null;
+			$callback = function ( $m ) use ( $wrapper ) { return $m[1] . $wrapper; };
 		} else {
 			// vc_section — append `pkwy-mux-has-bg` to the existing class list.
 			$re_open  = '#(<section\b[^>]*\bclass=")([^"]*)("[^>]*>)#i';
@@ -258,12 +274,8 @@ class VC_Salient_Extensions {
 			};
 		}
 
-		$count = 0;
-		if ( null !== $callback ) {
-			$replaced = preg_replace_callback( $re_open, $callback, $output, 1, $count );
-		} else {
-			$replaced = preg_replace( $re_open, '$1' . $wrapper, $output, 1, $count );
-		}
+		$count    = 0;
+		$replaced = preg_replace_callback( $re_open, $callback, $output, 1, $count );
 		if ( $count > 0 && null !== $replaced ) {
 			return $replaced;
 		}
@@ -332,29 +344,41 @@ class VC_Salient_Extensions {
 		// Wrap with our id so the anchor's hash href finds it.
 		$hidden = '<div id="' . esc_attr( $inline_id ) . '" class="pkwy-mux-lightbox-target mfp-hide" aria-hidden="true">' . $inline . '</div>';
 
-		return $replaced . $hidden;
+		return Extend::filter( 'pkwy_mux_lightbox_html', $replaced . $hidden, $stream_id, array_merge( $args, array( 'display' => 'nectar_video_lightbox' ) ) );
 	}
 
 	// -------------------------------------------------------------------------
 	// Helpers.
 	// -------------------------------------------------------------------------
 
-	private function resolve_poster( $stream_id, $playback_id ) {
+	/** What every background <video> carries: silent, looping, starting by itself. */
+	public static function background_defaults() {
+		return array(
+			'width'       => '1800',
+			'height'      => '700',
+			'preload'     => 'auto',
+			'loop'        => true,
+			'autoplay'    => true,
+			'muted'       => true,
+			'playsinline' => true,
+		);
+	}
 
-		$poster = (string) get_post_meta( $stream_id, 'pkwy_stream_poster', true );
-		if ( '' !== $poster && is_numeric( $poster ) ) {
-			$src = wp_get_attachment_image_url( (int) $poster, 'large' );
-			if ( $src ) { return $src; }
-		}
-		if ( has_post_thumbnail( $stream_id ) ) {
-			$src = get_the_post_thumbnail_url( $stream_id, 'large' );
-			if ( $src ) { return $src; }
-		}
-		return Render::mux_thumbnail_url( $playback_id, array(
-			'width'    => 1920,
-			'time'     => Render::stream_thumb_time( $stream_id ),
-			'fit_mode' => Render::stream_thumb_fit( $stream_id ),
-		) );
+	/**
+	 * The <video> for a row background.
+	 *
+	 * @param array $attributes name => value, escaped after filtering.
+	 * @param array $context    type ('row' or 'random_pool'), stream_id (0 for a
+	 *                          pool), tag, attr (the row's shortcode attributes).
+	 */
+	public static function background_video( array $attributes, array $context ) {
+		$attributes = Extend::filter( 'pkwy_mux_background_attributes', $attributes, $context );
+		return Extend::call( 'pkwy_mux_background_video_html', array( $attributes, $context ), array( __CLASS__, 'default_background_video' ) );
+	}
+
+	/** Built-in version of pkwy_mux_background_video_html(). */
+	public static function default_background_video( $attributes, $context = array() ) {
+		return '<video ' . Extend::attributes( $attributes ) . '></video>';
 	}
 
 	/**

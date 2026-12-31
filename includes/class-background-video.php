@@ -210,7 +210,7 @@ class Background_Video {
 							'#page-header-wrap',
 						),
 						'playback_id'    => $playback_id,
-						'poster'         => $this->resolve_poster( $stream_id, $playback_id ),
+						'poster'         => Render::poster_url( $stream_id, $playback_id, array( 'context' => 'background' ) ),
 						'max_resolution' => Render::sanitize_resolution( $max_res ),
 					);
 				}
@@ -225,6 +225,8 @@ class Background_Video {
 		foreach ( $slider_targets as $t ) {
 			$this->targets[] = $t;
 		}
+
+		$this->targets = array_values( Extend::filter( 'pkwy_mux_background_targets', $this->targets ) );
 
 		if ( empty( $this->targets ) ) {
 			return;
@@ -262,6 +264,8 @@ class Background_Video {
 		} else {
 			$value = (int) $value;
 		}
+		$filtered = apply_filters( 'pkwy_mux_background_stream_id', $value, 'page_header', $post_id );
+		$value    = is_numeric( $filtered ) ? (int) $filtered : $value;
 		if ( $value <= 0 ) { return 0; }
 		if ( PKWY_MUX_CPT_STREAM !== get_post_type( $value ) ) { return 0; }
 
@@ -284,7 +288,7 @@ class Background_Video {
 		if ( '' === $playback_id ) {
 			return;
 		}
-		$poster = $this->resolve_poster( $stream_id, $playback_id );
+		$poster = Render::poster_url( $stream_id, $playback_id, array( 'context' => 'background' ) );
 
 		$this->targets[] = array(
 			'context'            => $context,
@@ -337,7 +341,9 @@ class Background_Video {
 			// already the slide's slug or term. Pass 4 will refine this.
 			$slide_id = (int) $slider->ID;
 			$mux_stream = (int) get_post_meta( $slide_id, '_nectar_media_pkwy_mux_stream', true );
-			if ( $mux_stream <= 0 ) {
+			$filtered   = apply_filters( 'pkwy_mux_background_stream_id', $mux_stream, 'nectar_slider', $slide_id );
+			$mux_stream = is_numeric( $filtered ) ? (int) $filtered : $mux_stream;
+			if ( $mux_stream <= 0 || PKWY_MUX_CPT_STREAM !== get_post_type( $mux_stream ) ) {
 				continue;
 			}
 			$playback_id = (string) get_post_meta( $mux_stream, PKWY_MUX_META_PLAYBACK_ID, true );
@@ -351,7 +357,7 @@ class Background_Video {
 				'selector'           => '.nectar-slider-wrap[data-slider-id="' . $slide_id . '"] .slider-video',
 				'container_selector' => '.nectar-slider-wrap[data-slider-id="' . $slide_id . '"] .video-wrap',
 				'playback_id'        => $playback_id,
-				'poster'             => $this->resolve_poster( $mux_stream, $playback_id ),
+				'poster'             => Render::poster_url( $mux_stream, $playback_id, array( 'context' => 'background' ) ),
 			);
 		}
 
@@ -366,26 +372,6 @@ class Background_Video {
 		$slider = get_page_by_path( (string) $id, OBJECT, 'nectar_slider' );
 		if ( $slider ) { return $slider; }
 		return null;
-	}
-
-	private function resolve_poster( $stream_id, $playback_id ) {
-		$poster = get_post_meta( $stream_id, 'pkwy_stream_poster', true );
-		if ( '' !== $poster && is_numeric( $poster ) ) {
-			$src = wp_get_attachment_image_url( (int) $poster, 'large' );
-			if ( $src ) { return $src; }
-		}
-		if ( has_post_thumbnail( $stream_id ) ) {
-			$src = get_the_post_thumbnail_url( $stream_id, 'large' );
-			if ( $src ) { return $src; }
-		}
-		// Mux Image API thumbnail. We honor the per-stream time / fit mode
-		// chosen on the Stream edit screen via Render::mux_thumbnail_url(),
-		// falling back to time=0 + default fit when no override exists.
-		return Render::mux_thumbnail_url( $playback_id, array(
-			'width'    => 1920,
-			'time'     => Render::stream_thumb_time( $stream_id ),
-			'fit_mode' => Render::stream_thumb_fit( $stream_id ),
-		) );
 	}
 
 	/**

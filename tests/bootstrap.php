@@ -41,9 +41,34 @@ function sanitize_key( $k ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolo
 function wp_unslash( $v ) { return $v; }
 function wp_parse_args( $args, $defaults ) { return array_merge( $defaults, (array) $args ); }
 function get_option( $n, $d = false ) { return isset( $GLOBALS['pkwy_mux_options'][ $n ] ) ? $GLOBALS['pkwy_mux_options'][ $n ] : $d; }
-function get_post_type( $id ) { return PKWY_MUX_CPT_STREAM; }
-function get_the_title( $id ) { return 'Welcome'; }
-function get_post_meta( $id, $k, $single = false ) { return isset( $GLOBALS['pkwy_mux_meta'][ $k ] ) ? $GLOBALS['pkwy_mux_meta'][ $k ] : ''; }
+// Posts by id: array( 'type' =>, 'title' =>, 'meta' => array() ). Suites that need only one stream leave it empty.
+$GLOBALS['pkwy_mux_posts'] = array();
+function get_post_type( $id ) {
+	if ( ! $GLOBALS['pkwy_mux_posts'] ) { return PKWY_MUX_CPT_STREAM; }
+	return isset( $GLOBALS['pkwy_mux_posts'][ $id ] ) ? $GLOBALS['pkwy_mux_posts'][ $id ]['type'] : false;
+}
+function get_the_title( $id = 0 ) {
+	if ( ! $GLOBALS['pkwy_mux_posts'] ) { return 'Welcome'; }
+	return isset( $GLOBALS['pkwy_mux_posts'][ $id ] ) ? $GLOBALS['pkwy_mux_posts'][ $id ]['title'] : '';
+}
+function get_post_meta( $id, $k, $single = false ) {
+	$meta = $GLOBALS['pkwy_mux_posts'] ? ( isset( $GLOBALS['pkwy_mux_posts'][ $id ] ) ? $GLOBALS['pkwy_mux_posts'][ $id ]['meta'] : array() ) : $GLOBALS['pkwy_mux_meta'];
+	return isset( $meta[ $k ] ) ? $meta[ $k ] : '';
+}
+
+// Hooks. add_filter()/add_action() live in hooks.php.
+$GLOBALS['pkwy_mux_hooks'] = array();
+function apply_filters( $h, $v, ...$rest ) {
+	foreach ( isset( $GLOBALS['pkwy_mux_hooks'][ $h ] ) ? $GLOBALS['pkwy_mux_hooks'][ $h ] : array() as $at ) {
+		foreach ( $at as $cb ) { $v = call_user_func_array( $cb[0], array_slice( array_merge( array( $v ), $rest ), 0, $cb[1] ) ); }
+	}
+	return $v;
+}
+function do_action( $h, ...$args ) {
+	foreach ( isset( $GLOBALS['pkwy_mux_hooks'][ $h ] ) ? $GLOBALS['pkwy_mux_hooks'][ $h ] : array() as $at ) {
+		foreach ( $at as $cb ) { call_user_func_array( $cb[0], array_slice( $args, 0, $cb[1] ) ); }
+	}
+}
 
 // Users and permissions: 'caps' are plain capabilities, 'own' the post ids the user may edit.
 $GLOBALS['pkwy_mux_user'] = array( 'caps' => array(), 'own' => array() );
