@@ -1,0 +1,90 @@
+{
+    "key": "group_pkwy_stream_playlist_items",
+    "title": "Playlist Items",
+    "fields": [
+        {
+            "key": "field_pkwy_playlist_items",
+            "label": "Streams",
+            "name": "pkwy_playlist_items",
+            "type": "repeater",
+            "instructions": "Add one or more Streams to this playlist, in display order.",
+            "required": 1,
+            "min": 1,
+            "max": 0,
+            "layout": "block",
+            "button_label": "Add Stream",
+            "sub_fields": [
+                {
+                    "key": "field_pkwy_playlist_stream",
+                    "label": "Stream",
+                    "name": "stream",
+                    "type": "post_object",
+                    "required": 1,
+                    "post_type": [ "pkwy_stream" ],
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "return_format": "id",
+                    "ui": 1
+                },
+                {
+                    "key": "field_pkwy_playlist_display_override",
+                    "label": "Display Override",
+                    "name": "display_override",
+                    "type": "select",
+                    "instructions": "Force a specific display mode for this slot, or leave as Inherit to use the playlist default.",
+                    "choices": {
+                        "inherit": "Inherit",
+                        "video": "Video Player",
+                        "audio": "Audio Player",
+                        "salient_lightbox": "Salient Lightbox Trigger"
+                    },
+                    "default_value": "inherit",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value"
+                },
+                {
+                    "key": "field_pkwy_playlist_autoplay",
+                    "label": "Autoplay",
+                    "name": "autoplay",
+                    "type": "true_false",
+                    "default_value": 0,
+                    "ui": 1
+                },
+                {
+                    "key": "field_pkwy_playlist_muted",
+                    "label": "Muted",
+                    "name": "muted",
+                    "type": "true_false",
+                    "default_value": 0,
+                    "ui": 1
+                },
+                {
+                    "key": "field_pkwy_playlist_loop",
+                    "label": "Loop",
+                    "name": "loop",
+                    "type": "true_false",
+                    "default_value": 0,
+                    "ui": 1
+                }
+            ]
+        }
+    ],
+    "location": [
+        [
+            {
+                "param": "post_type",
+                "operator": "==",
+                "value": "pkwy_stream_playlist"
+            }
+        ]
+    ],
+    "menu_order": 0,
+    "position": "acf_after_title",
+    "style": "default",
+    "label_placement": "top",
+    "instruction_placement": "label",
+    "active": true,
+    "show_in_rest": 1
+}

@@ -1,0 +1,47 @@
+{
+    "key": "group_pkwy_stream_visibility",
+    "title": "Stream Visibility",
+    "fields": [
+        {
+            "key": "field_pkwy_stream_hidden",
+            "label": "Hidden",
+            "name": "pkwy_stream_hidden",
+            "type": "true_false",
+            "instructions": "When enabled, this Stream is excluded from the public archive and search results. It can still be embedded by ID/slug.",
+            "required": 0,
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "Hidden",
+            "ui_off_text": "Public"
+        },
+        {
+            "key": "field_pkwy_stream_poster",
+            "label": "Custom Poster Image",
+            "name": "pkwy_stream_poster",
+            "type": "image",
+            "instructions": "Optional. Overrides the auto-generated MUX thumbnail. Recommended for audio streams (MUX has no frame to grab from audio).",
+            "required": 0,
+            "return_format": "id",
+            "preview_size": "medium",
+            "library": "all"
+        }
+    ],
+    "location": [
+        [
+            {
+                "param": "post_type",
+                "operator": "==",
+                "value": "pkwy_stream"
+            }
+        ]
+    ],
+    "menu_order": 5,
+    "position": "side",
+    "style": "default",
+    "label_placement": "top",
+    "instruction_placement": "label",
+    "hide_on_screen": "",
+    "active": true,
+    "description": "",
+    "show_in_rest": 1
+}

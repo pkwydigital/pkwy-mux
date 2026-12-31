@@ -1,0 +1,35 @@
+{
+    "key": "group_pkwy_page_background_stream",
+    "title": "MUX Background Stream",
+    "fields": [
+        {
+            "key": "field_pkwy_page_background_stream",
+            "label": "Background Stream",
+            "name": "pkwy_page_background_stream",
+            "type": "post_object",
+            "instructions": "Select a Stream to use as this page's background video. Audio-only streams cannot be used as backgrounds.",
+            "required": 0,
+            "post_type": [ "pkwy_stream" ],
+            "allow_null": 1,
+            "multiple": 0,
+            "return_format": "id",
+            "ui": 1
+        }
+    ],
+    "location": [
+        [
+            {
+                "param": "post_type",
+                "operator": "==",
+                "value": "page"
+            }
+        ]
+    ],
+    "menu_order": 10,
+    "position": "side",
+    "style": "default",
+    "label_placement": "top",
+    "instruction_placement": "label",
+    "active": true,
+    "show_in_rest": 1
+}

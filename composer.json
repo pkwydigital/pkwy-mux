@@ -1,0 +1,26 @@
+{
+    "name": "parkwaydigital/pkwy-mux",
+    "description": "Salient-native MUX video and audio integration for WordPress.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://www.pkwydigital.com",
+    "require": {
+        "php": ">=8.1",
+        "mux/mux-php": "^4.4"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true,
+        "platform-check": false
+    },
+    "autoload": {
+        "psr-4": {
+            "PKWY_MUX\\": "includes/"
+        }
+    },
+    "scripts": {
+        "post-install-cmd": [
+            "@php -r \"echo 'pkwy-mux: vendor/ generated. Reload the plugin to enable Mux SDK delegation.', PHP_EOL;\""
+        ]
+    }
+}
