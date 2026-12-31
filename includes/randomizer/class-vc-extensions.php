@@ -315,6 +315,9 @@ class VC_Extensions {
 				'id'  => $pb,
 				'max' => $row_max_res,
 			);
+			if ( 1 === count( $pool ) ) {
+				$first_id = $sid;
+			}
 		}
 
 		if ( empty( $pool ) ) {
@@ -322,13 +325,13 @@ class VC_Extensions {
 			return $output;
 		}
 
-		// Pick a poster — first stream in the pool with a resolvable image.
+		// The poster comes from the first playable video in the pool.
 		// Visitors see this until the JS picks the actual stream and HLS.js
 		// loads the first frame. (Mux thumbnails for the chosen stream
 		// require knowing the pick at render time, which we don't have on
 		// the server. Picking the first one's poster is the best we can do
 		// without an extra round-trip.)
-		$poster = $this->resolve_first_poster( $ids );
+		$poster = \PKWY_MUX\Render::poster_url( $first_id, $pool[0]['id'], array( 'context' => 'background' ) );
 
 		// Element shape mirrors pkwy-mux's inject_row_background output so
 		// pkwy-mux's CSS, HLS.js attach, and visibility-pause behavior all
@@ -383,22 +386,5 @@ class VC_Extensions {
 
 		// Last resort: prepend.
 		return $wrapper . $output;
-	}
-
-	/**
-	 * Walk the pool in order and return the first usable poster URL.
-	 * Reuses pkwy-mux's mux_thumbnail_url + per-stream thumbnail meta so
-	 * the placeholder honors any per-stream "Thumbnail" picker selection.
-	 */
-	private function resolve_first_poster( $ids ) {
-		foreach ( $ids as $sid ) {
-			$pb = (string) get_post_meta( $sid, PKWY_MUX_META_PLAYBACK_ID, true );
-			if ( '' === $pb ) {
-				continue;
-			}
-			// 'video': the frame comes from whichever stream is first, as it always has.
-			return \PKWY_MUX\Render::poster_url( $sid, $pb, array( 'context' => 'background', 'media_type' => 'video' ) );
-		}
-		return '';
 	}
 }

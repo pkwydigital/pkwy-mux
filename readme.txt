@@ -86,6 +86,8 @@ No. Background audio is generally bad UX, so audio streams are blocked from back
 * Add: `pkwy_mux_stream_ready`, `pkwy_mux_stream_errored` and `pkwy_mux_stream_deleted` actions, each run once per change.
 * Add: browser events `pkwy-mux:ready`, `pkwy-mux:background-attached` and `pkwy-mux:carousel-change`.
 * Fix: a stream no longer shows as ready when MUX sends an update while it is still encoding.
+* Fix: the stream archive shows a stream's custom poster when it has one, as the player does.
+* Fix: a random background pool that starts with an audio stream shows the first video's poster, not a broken image.
 * Fix: generated captions in a language other than English are no longer named "English".
 
 = 0.13.6 =

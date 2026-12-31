@@ -1,5 +1,5 @@
 <?php
-/** With nothing hooked, every surface renders exactly as v0.13.6 did. */
+/** With nothing hooked, every surface renders as v0.13.6 did, apart from the two poster fixes noted in render-all.php. */
 require_once __DIR__ . '/render-all.php';
 $want = json_decode( file_get_contents( __DIR__ . '/golden.json' ), true );
 $got  = pkwy_mux_test_render_all();

@@ -3,6 +3,7 @@
  * Renders every front-end surface on the pretend site and prints it as JSON.
  * tests/golden.json is this output from v0.13.6:
  *   PKWY_MUX_TEST_DIR=<a v0.13.6 checkout> php tests/render-all.php > tests/golden.json
+ * except five entries updated for two poster fixes in 0.14.0: 'archive' and the four 'pool 13,10'.
  */
 require_once __DIR__ . '/site.php';
 

@@ -49,9 +49,8 @@ if ( function_exists( 'get_the_post_type_description' ) ) {
 							$media_type  = (string) get_post_meta( $post_id, PKWY_MUX_META_MEDIA_TYPE, true );
 							$duration    = (float) get_post_meta( $post_id, PKWY_MUX_META_DURATION, true );
 
-							// Featured image first, then a MUX frame.
+							// Custom poster, then featured image, then a MUX frame.
 							$thumb = \PKWY_MUX\Render::poster_url( $post_id, $playback_id, array(
-								'sources' => array( 'featured', 'mux' ),
 								'width'   => 800,
 								'context' => 'archive',
 							) );

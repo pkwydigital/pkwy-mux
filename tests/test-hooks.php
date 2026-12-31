@@ -62,6 +62,17 @@ has( 'poster_url: playlist archive', pkwy_mux_test_page( PKWY_MUX_DIR . 'templat
 on( 'pkwy_mux_thumbnail_args', function ( $a, $pb ) { return array( 'width' => 640, 'time' => 'pbPlainsimple' === $pb ? 9 : 1 ); }, 2 );
 pkwy_mux_assert( 'thumbnail_args', Render::mux_thumbnail_url( 'pbPlainsimple' ), 'https://image.mux.com/pbPlainsimple/thumbnail.webp?width=640&time=9' );
 
+// --- posters: which picture ------------------------------------------------
+pkwy_mux_test_reset();
+$h = pool( '13,15,14,10' );
+has( 'pool poster: from the first video, not the audio before it', $h, 'poster="https://image.mux.com/pbDownload/' );
+has( 'pool poster: no picture asked of an audio stream', $h, 'image.mux.com/pbSound', 0 );
+$GLOBALS['pkwy_mux_posts'][12]['meta']['pkwy_stream_poster'] = '903'; // a featured image and a custom poster
+$h = pkwy_mux_test_page( PKWY_MUX_DIR . 'templates/archive-pkwy_stream.php', array( 10, 11, 12 ) );
+has( 'archive: custom poster', $h, "url('https://example.test/img-901.jpg" );
+has( 'archive: custom poster beats the featured image', $h, "url('https://example.test/img-903.jpg" );
+has( 'archive: a video frame when there is neither', $h, "url('https://image.mux.com/pbPlainsimple/thumbnail.webp?width=800" );
+
 // --- backgrounds -----------------------------------------------------------
 on( 'pkwy_mux_background_stream_id', function ( $id, $where, $what ) { return 'page_header' === $where && 31 === $what ? 10 : $id; }, 3 );
 has( 'background_stream_id: page with none set', pkwy_mux_test_footer( 31 ), '"playback_id":"pbPlainsimple"' );
