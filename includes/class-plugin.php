@@ -77,6 +77,9 @@ class Plugin {
 		$this->vc_salient_ext = new VC_Salient_Extensions();
 		$this->vc_salient_ext->hooks();
 
+		// Random background pool for rows.
+		self::boot_randomizer();
+
 		// Page header + Nectar slider background-video swap.
 		$this->background_video = new Background_Video();
 		$this->background_video->hooks();
@@ -122,6 +125,27 @@ class Plugin {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Start the built-in background randomizer, unless the old standalone
+	 * plugin is active: both would add the same field and inject two videos.
+	 */
+	public static function boot_randomizer() {
+		if ( defined( 'PKWY_MUX_RAND_VERSION' ) ) {
+			add_action( 'admin_notices', array( __CLASS__, 'standalone_randomizer_notice' ) );
+			return;
+		}
+		require_once PKWY_MUX_DIR . 'includes/randomizer/class-plugin.php';
+		require_once PKWY_MUX_DIR . 'includes/randomizer/class-vc-extensions.php';
+		\PKWY_MUX_RAND\Plugin::instance()->boot();
+	}
+
+	public static function standalone_randomizer_notice() {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		echo '<div class="notice notice-info"><p>' . esc_html__( 'PKWY MUX now includes the Background Randomizer. You can deactivate and delete the separate "PKWY MUX Background Randomizer" plugin; your rows keep their streams.', 'pkwy-mux' ) . '</p></div>';
 	}
 
 	/**

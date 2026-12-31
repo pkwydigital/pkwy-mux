@@ -44,3 +44,33 @@ function get_option( $n, $d = false ) { return isset( $GLOBALS['pkwy_mux_options
 function get_post_type( $id ) { return PKWY_MUX_CPT_STREAM; }
 function get_the_title( $id ) { return 'Welcome'; }
 function get_post_meta( $id, $k, $single = false ) { return isset( $GLOBALS['pkwy_mux_meta'][ $k ] ) ? $GLOBALS['pkwy_mux_meta'][ $k ] : ''; }
+
+// Users and permissions: 'caps' are plain capabilities, 'own' the post ids the user may edit.
+$GLOBALS['pkwy_mux_user'] = array( 'caps' => array(), 'own' => array() );
+function current_user_can( $cap, $id = 0 ) {
+	if ( 'edit_post' === $cap ) { return in_array( (int) $id, $GLOBALS['pkwy_mux_user']['own'], true ); }
+	return in_array( $cap, $GLOBALS['pkwy_mux_user']['caps'], true );
+}
+function is_user_logged_in() { return (bool) $GLOBALS['pkwy_mux_user']['caps']; }
+
+$GLOBALS['pkwy_mux_writes'] = 0;
+function update_option( $n, $v, $a = null ) { $GLOBALS['pkwy_mux_options'][ $n ] = $v; $GLOBALS['pkwy_mux_writes']++; return true; }
+$GLOBALS['pkwy_mux_transients'] = array();
+function get_transient( $n ) { return isset( $GLOBALS['pkwy_mux_transients'][ $n ] ) ? $GLOBALS['pkwy_mux_transients'][ $n ] : false; }
+function set_transient( $n, $v, $ttl = 0 ) { $GLOBALS['pkwy_mux_transients'][ $n ] = $v; return true; }
+
+class WP_Error {
+	public $code; public $data;
+	public function __construct( $code = '', $message = '', $data = null ) { $this->code = $code; $this->data = $data; }
+}
+class WP_REST_Response {
+	public $data; public $status;
+	public function __construct( $data = null, $status = 200 ) { $this->data = $data; $this->status = $status; }
+}
+class WP_REST_Request {
+	private $params; private $body; private $headers;
+	public function __construct( $params = array(), $body = '', $headers = array() ) { $this->params = $params; $this->body = $body; $this->headers = $headers; }
+	public function get_param( $k ) { return isset( $this->params[ $k ] ) ? $this->params[ $k ] : null; }
+	public function get_header( $k ) { return isset( $this->headers[ $k ] ) ? $this->headers[ $k ] : null; }
+	public function get_body() { return $this->body; }
+}

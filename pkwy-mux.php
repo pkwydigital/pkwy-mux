@@ -3,7 +3,7 @@
  * Plugin Name:       PKWY MUX
  * Plugin URI:        https://www.pkwydigital.com
  * Description:       Salient-native MUX video and audio integration. Provides a Stream CPT, direct uploads to MUX from the dashboard, native &lt;mux-player&gt; rendering, and tight WPBakery / Salient hooks (rows, full-width sections, video lightbox, page header, nectar slider).
- * Version:           0.13.5
+ * Version:           0.13.6
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Parkway Digital
@@ -12,6 +12,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       pkwy-mux
  * Domain Path:       /languages
+ * Update URI:        https://github.com/pkwydigital/pkwy-mux
  */
 
 // Exit if accessed directly.
@@ -23,12 +24,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Constants.
 // -----------------------------------------------------------------------------
 
-define( 'PKWY_MUX_VERSION',    '0.13.5' );
+define( 'PKWY_MUX_VERSION',    '0.13.6' );
 define( 'PKWY_MUX_FILE',       __FILE__ );
 define( 'PKWY_MUX_DIR',        plugin_dir_path( __FILE__ ) );
 define( 'PKWY_MUX_URL',        plugin_dir_url( __FILE__ ) );
 define( 'PKWY_MUX_BASENAME',   plugin_basename( __FILE__ ) );
 define( 'PKWY_MUX_REST_NS',    'pkwy-mux/v1' );
+
+// Self-update. Loaded ahead of the dependency checks on purpose.
+define( 'PKWY_MUX_SLUG',             'pkwy-mux' );
+define( 'PKWY_MUX_UPDATE_REPO',      'pkwydigital/pkwy-mux' );
+define( 'PKWY_MUX_UPDATE_TRANSIENT', 'pkwy_mux_latest_release' );
+require_once PKWY_MUX_DIR . 'includes/updater.php';
 
 // CPTs.
 define( 'PKWY_MUX_CPT_STREAM',           'pkwy_stream' );

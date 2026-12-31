@@ -57,18 +57,16 @@ class Webhook_Handler {
 		);
 	}
 
+	// Public, so it says only that the route exists. The secret's state and the
+	// event log are on the Diagnostics tab.
 	public function describe() {
-		$settings = Plugin::settings();
 		return new WP_REST_Response(
 			array(
-				'ok'                     => true,
-				'route'                  => '/' . PKWY_MUX_REST_NS . '/webhook',
-				'method'                 => 'POST',
-				'plugin'                 => 'pkwy-mux',
-				'version'                => defined( 'PKWY_MUX_VERSION' ) ? PKWY_MUX_VERSION : '',
-				'webhook_secret_present' => isset( $settings['webhook_secret'] ) && '' !== $settings['webhook_secret'],
-				'note'                   => 'POST a Mux webhook payload here with a valid Mux-Signature header.',
-				'recent_event_count'     => count( self::get_log() ),
+				'ok'     => true,
+				'route'  => '/' . PKWY_MUX_REST_NS . '/webhook',
+				'method' => 'POST',
+				'plugin' => 'pkwy-mux',
+				'note'   => 'POST a Mux webhook payload here with a valid Mux-Signature header.',
 			),
 			200
 		);
@@ -85,7 +83,7 @@ class Webhook_Handler {
 
 		$body_raw = $req->get_body();
 		if ( ! Mux_Client::verify_webhook( (string) $body_raw, (string) $sig, (string) $secret ) ) {
-			self::log_event( '(rejected)', 0, 'bad_signature' );
+			self::log_rejection();
 			return new WP_Error( 'pkwy_mux_bad_signature', __( 'Invalid signature.', 'pkwy-mux' ), array( 'status' => 401 ) );
 		}
 
@@ -470,6 +468,28 @@ class Webhook_Handler {
 			$log = array_slice( $log, 0, self::LOG_MAX );
 		}
 		update_option( self::LOG_OPTION, $log, false );
+	}
+
+	/**
+	 * Record a refused request. Anyone can cause one, so refusals share a
+	 * single row and are written at most once every five minutes: junk can
+	 * neither load the database nor push real events out of the log.
+	 */
+	private static function log_rejection() {
+		if ( get_transient( 'pkwy_mux_rejection_logged' ) ) {
+			return;
+		}
+		set_transient( 'pkwy_mux_rejection_logged', 1, 300 );
+		$log = array_values( array_filter( self::get_log(), function ( $row ) {
+			return ! isset( $row['note'] ) || 'bad_signature' !== $row['note'];
+		} ) );
+		array_unshift( $log, array(
+			'ts'      => time(),
+			'type'    => '(rejected)',
+			'post_id' => 0,
+			'note'    => 'bad_signature',
+		) );
+		update_option( self::LOG_OPTION, array_slice( $log, 0, self::LOG_MAX ), false );
 	}
 
 	public static function get_log() {

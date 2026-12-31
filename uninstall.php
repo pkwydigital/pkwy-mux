@@ -12,6 +12,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 delete_option( 'pkwy_mux_settings' );
+delete_site_transient( 'pkwy_mux_latest_release' );
 
 $ts = wp_next_scheduled( 'pkwy_mux_asset_sync' );
 if ( $ts ) {

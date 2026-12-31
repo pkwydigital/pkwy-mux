@@ -121,6 +121,13 @@ class Direct_Upload {
 		if ( ! Capabilities::can_upload() ) {
 			return new WP_Error( 'pkwy_mux_forbidden', __( 'You need upload_files capability.', 'pkwy-mux' ), array( 'status' => 403 ) );
 		}
+		// Any stream the request names must be one this user may edit.
+		foreach ( array( 'id', 'post_id' ) as $key ) {
+			$post_id = (int) $req->get_param( $key );
+			if ( $post_id > 0 && ! Capabilities::can_edit_stream( $post_id ) ) {
+				return new WP_Error( 'pkwy_mux_forbidden', __( 'You cannot edit this stream.', 'pkwy-mux' ), array( 'status' => 403 ) );
+			}
+		}
 		// REST nonce check is handled by WP automatically when X-WP-Nonce
 		// header is sent; we additionally accept the wp_rest cookie auth.
 		return true;

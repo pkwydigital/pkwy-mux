@@ -227,7 +227,7 @@ class Stream_Meta_Box {
 		$post_id = isset( $_GET['post'] ) ? (int) $_GET['post'] : 0;
 		check_admin_referer( 'pkwy_mux_delete_asset_' . $post_id );
 
-		if ( ! Capabilities::can_upload() || $post_id <= 0 ) {
+		if ( $post_id <= 0 || ! Capabilities::can_edit_stream( $post_id ) ) {
 			wp_die( esc_html__( 'Forbidden', 'pkwy-mux' ) );
 		}
 		if ( PKWY_MUX_CPT_STREAM !== get_post_type( $post_id ) ) {

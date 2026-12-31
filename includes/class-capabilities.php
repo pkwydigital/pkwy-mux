@@ -28,6 +28,14 @@ class Capabilities {
 	}
 
 	/**
+	 * Can the current user change this particular stream? Uploading is not
+	 * enough: an Author may upload, but may only edit their own streams.
+	 */
+	public static function can_edit_stream( $post_id ) {
+		return self::can_upload() && current_user_can( 'edit_post', (int) $post_id );
+	}
+
+	/**
 	 * Can the current user manage plugin settings?
 	 */
 	public static function can_manage() {

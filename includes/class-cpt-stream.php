@@ -40,6 +40,8 @@ class CPT_Stream {
 		// ID/slug." Implementing the exclusion as a meta_query filter on
 		// public main queries — admin / REST queries are untouched.
 		add_action( 'pre_get_posts', array( $this, 'exclude_hidden_streams' ) );
+		add_filter( 'rest_' . PKWY_MUX_CPT_STREAM . '_query', array( $this, 'rest_exclude_hidden' ) );
+		add_filter( 'rest_post_search_query', array( $this, 'rest_exclude_hidden' ) );
 
 		// Hidden flag in the list-table column — editors need to see at a
 		// glance which streams are excluded from public listings.
@@ -278,7 +280,7 @@ class CPT_Stream {
 		if ( PKWY_MUX_CPT_STREAM !== $post->post_type ) {
 			return $actions;
 		}
-		if ( ! Capabilities::can_upload() ) {
+		if ( ! Capabilities::can_edit_stream( $post->ID ) ) {
 			return $actions;
 		}
 		$status = get_post_meta( $post->ID, PKWY_MUX_META_STATUS, true );
@@ -296,7 +298,7 @@ class CPT_Stream {
 	public function handle_sync_one() {
 		$post_id = isset( $_GET['post'] ) ? (int) $_GET['post'] : 0;
 		check_admin_referer( 'pkwy_mux_sync_one_' . $post_id );
-		if ( ! Capabilities::can_upload() || $post_id <= 0 ) {
+		if ( $post_id <= 0 || ! Capabilities::can_edit_stream( $post_id ) ) {
 			wp_die( esc_html__( 'Forbidden', 'pkwy-mux' ) );
 		}
 		Asset_Sync::sync_one( $post_id );
@@ -543,8 +545,8 @@ class CPT_Stream {
 	 * Does NOT apply on:
 	 *   - admin queries (the list table needs to show hidden streams so
 	 *     editors can manage them)
-	 *   - REST queries (the editor UI talks to wp/v2/pkwy_stream and
-	 *     needs the full set)
+	 *   - REST queries (handled by rest_exclude_hidden(), because the editor
+	 *     UI talks to wp/v2/pkwy_stream and needs the full set)
 	 *   - direct single-stream URL visits (matches YouTube "unlisted"
 	 *     semantics — accessible by link, not findable via listings)
 	 *   - shortcode / VC element / playlist embeds (the field copy
@@ -573,7 +575,12 @@ class CPT_Stream {
 		}
 
 		$existing = (array) $query->get( 'meta_query' );
-		$existing[] = array(
+		$existing[] = self::not_hidden_clause();
+		$query->set( 'meta_query', $existing );
+	}
+
+	private static function not_hidden_clause() {
+		return array(
 			'relation' => 'OR',
 			array(
 				'key'     => 'pkwy_stream_hidden',
@@ -585,7 +592,21 @@ class CPT_Stream {
 				'compare' => '!=',
 			),
 		);
-		$query->set( 'meta_query', $existing );
+	}
+
+	/**
+	 * Public REST lists and searches leave hidden streams out, like the site's
+	 * own archive and search. Editors still get them: the editor needs the
+	 * full set. Reading one stream by its id still works, as its link does.
+	 */
+	public function rest_exclude_hidden( $args ) {
+		if ( current_user_can( 'edit_posts' ) ) {
+			return $args;
+		}
+		$existing           = isset( $args['meta_query'] ) ? (array) $args['meta_query'] : array();
+		$existing[]         = self::not_hidden_clause();
+		$args['meta_query'] = $existing;
+		return $args;
 	}
 
 	/**

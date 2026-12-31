@@ -4,7 +4,7 @@ Tags: mux, video, audio, salient, wpbakery, hls
 Requires at least: 6.4
 Tested up to: 6.7
 Requires PHP: 8.1
-Stable tag: 0.13.3
+Stable tag: 0.13.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,22 @@ Yes. The plugin auto-injects the wrapper if Salient didn't render one.
 No. Background audio is generally bad UX, so audio streams are blocked from background contexts with an editor-only inline notice.
 
 == Changelog ==
+
+= 0.13.6 =
+* Add: the plugin updates itself from its GitHub releases. Only releases signed by Parkway Digital are installed. To opt a site out, add `define( 'PKWY_MUX_NO_AUTO_UPDATE', true );` to wp-config.php.
+* Add: the Background Randomizer is built in. The separate "PKWY MUX Background Randomizer" plugin can be deactivated and deleted; rows keep their streams. While it is active, the built-in copy stays off.
+* Add: Settings, Behavior, "Transcript heading" turns the visible heading above an opened transcript on or off. On by default.
+* Fix: changing a stream's video, captions, thumbnail or downloads, syncing it, or deleting its MUX asset now requires permission to edit that stream, not just to upload files.
+* Fix: hidden streams no longer appear in public REST API lists and searches.
+* Fix: refused webhook requests share one log row, so junk cannot push real events out of the log.
+* Fix: the webhook URL no longer shows the plugin version, whether a secret is set, or the event count.
+
+= 0.13.4 and 0.13.5 =
+* Fix: background video in Chrome and other Chromium browsers. They report native HLS support they do not have; HLS.js is now used everywhere except Safari and iOS.
+* Change: mux-player (3.13.0) and HLS.js (1.5) are served from the plugin instead of a CDN.
+* Change: pages with only a background video or carousel no longer load the mux-player bundle.
+* Change: stream dropdown lists are built only in the page builder, not on every front-end request.
+* Change: background sync stops re-checking streams left untouched for 7 days.
 
 = 0.13.3 =
 * Add: `vc_section` support. WPBakery's native section wrapper (the outer container that holds 1+ `vc_row`s) now gets the same "MUX Stream Background" and "MUX Background Max Resolution" picker pair that vc_row and full_width_section have. The fields land on the General tab next to WPBakery's existing `video_bg` / `video_bg_url` (YouTube) inputs.
