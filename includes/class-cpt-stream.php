@@ -334,7 +334,8 @@ class CPT_Stream {
 	 * trash (or force-deleted). Calls Mux DELETE so we don't leave orphan
 	 * assets accruing storage charges. Treated best-effort: a Mux failure
 	 * doesn't block the WP delete — the post still goes away, and the asset
-	 * can be cleaned up in Mux's dashboard if needed.
+	 * can be cleaned up in Mux's dashboard if needed. A video another stream
+	 * still uses is kept.
 	 */
 	public function handle_before_delete_post( $post_id, $post = null ) {
 		if ( null === $post ) {
@@ -349,6 +350,25 @@ class CPT_Stream {
 		}
 		$client = new Mux_Client();
 		if ( ! $client->is_configured() ) {
+			return;
+		}
+		$others = self::other_streams_using( $asset_id, $post_id );
+		if ( array() !== $others ) {
+			set_transient(
+				'pkwy_mux_admin_notice_' . get_current_user_id(),
+				null === $others
+					? array(
+						'type'    => 'error',
+						/* translators: %s asset id */
+						'message' => sprintf( __( 'Mux asset %s was kept: could not check whether another stream uses it. If none does, delete it in the Mux dashboard.', 'pkwy-mux' ), $asset_id ),
+					)
+					: array(
+						'type'    => 'success',
+						/* translators: %s stream titles */
+						'message' => sprintf( __( 'The stream was deleted. Its video was kept on Mux because it is also used by: %s.', 'pkwy-mux' ), self::stream_names( $others ) ),
+					),
+				60
+			);
 			return;
 		}
 		$resp = $client->delete_asset( $asset_id );
@@ -403,6 +423,34 @@ class CPT_Stream {
 	// -------------------------------------------------------------------------
 	// Static helpers.
 	// -------------------------------------------------------------------------
+
+	/**
+	 * Other posts holding this Mux asset, in any status: one in the trash can
+	 * still be restored. Asks the database directly so that no plugin's query
+	 * filter can hide one.
+	 *
+	 * @return int[]|null Null when the check failed; treat the asset as in use.
+	 */
+	public static function other_streams_using( $asset_id, $post_id ) {
+		global $wpdb;
+		$ids = $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT p.ID FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
+			WHERE m.meta_key = %s AND m.meta_value = %s AND p.post_type <> 'revision' AND p.ID <> %d",
+			PKWY_MUX_META_ASSET_ID,
+			(string) $asset_id,
+			(int) $post_id
+		) );
+		return '' !== (string) $wpdb->last_error ? null : array_map( 'intval', (array) $ids );
+	}
+
+	/** "Title (#12), Other title (#15)". */
+	public static function stream_names( array $ids ) {
+		$names = array();
+		foreach ( $ids as $id ) {
+			$names[] = sprintf( '%1$s (#%2$d)', html_entity_decode( wp_strip_all_tags( get_the_title( $id ) ), ENT_QUOTES, 'UTF-8' ), $id );
+		}
+		return implode( ', ', $names );
+	}
 
 	/**
 	 * Returns true if a Stream is currently audio-only.

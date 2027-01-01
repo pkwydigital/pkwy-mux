@@ -222,7 +222,7 @@ class Direct_Upload {
 		}
 
 		// Create the Mux Direct Upload with passthrough = post_id so we can
-		// match webhooks back to this post even before /attach runs.
+		// tell which stream an upload was for when two share a video.
 		// Per-stream override > plugin default > Mux account default. The
 		// per-stream value is set by Stream_Meta_Box's quality dropdown
 		// before the upload runs.

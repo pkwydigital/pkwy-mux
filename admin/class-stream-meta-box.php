@@ -246,6 +246,16 @@ class Stream_Meta_Box {
 			$this->bounce_back( $post_id );
 		}
 
+		$others = CPT_Stream::other_streams_using( $asset_id, $post_id );
+		if ( array() !== $others ) {
+			$this->set_notice( 'error', null === $others
+				? __( 'Nothing was deleted: could not check whether another stream uses this video. Please try again.', 'pkwy-mux' )
+				/* translators: %s stream titles */
+				: sprintf( __( 'Nothing was deleted: this video is also used by %s.', 'pkwy-mux' ), CPT_Stream::stream_names( $others ) )
+			);
+			$this->bounce_back( $post_id );
+		}
+
 		$resp = $client->delete_asset( $asset_id );
 		if ( is_wp_error( $resp ) ) {
 			$data   = $resp->get_error_data();

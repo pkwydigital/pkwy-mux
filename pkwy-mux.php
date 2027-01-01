@@ -3,7 +3,7 @@
  * Plugin Name:       PKWY MUX
  * Plugin URI:        https://www.pkwydigital.com
  * Description:       Salient-native MUX video and audio integration. Provides a Stream CPT, direct uploads to MUX from the dashboard, native &lt;mux-player&gt; rendering, and tight WPBakery / Salient hooks (rows, full-width sections, video lightbox, page header, nectar slider).
- * Version:           0.14.0
+ * Version:           0.14.1
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Parkway Digital
@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Constants.
 // -----------------------------------------------------------------------------
 
-define( 'PKWY_MUX_VERSION',    '0.14.0' );
+define( 'PKWY_MUX_VERSION',    '0.14.1' );
 define( 'PKWY_MUX_FILE',       __FILE__ );
 define( 'PKWY_MUX_DIR',        plugin_dir_path( __FILE__ ) );
 define( 'PKWY_MUX_URL',        plugin_dir_url( __FILE__ ) );

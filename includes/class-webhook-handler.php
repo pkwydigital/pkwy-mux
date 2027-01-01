@@ -12,10 +12,8 @@
  *   video.asset.errored            → status = errored
  *   video.asset.deleted            → status = errored ("asset deleted")
  *
- * Match strategy:
- *   1. Most upload events carry a `passthrough` we set on creation = post_id.
- *   2. Asset events carry an `upload_id` in `data.upload_id` for assets
- *      created via direct upload — we look it up via postmeta.
+ * Events are matched to a stream by upload ID or asset ID, never by post number
+ * alone. See resolve_post_id().
  *
  * @package PKWY_MUX
  */
@@ -427,11 +425,23 @@ class Webhook_Handler {
 	}
 
 	/**
-	 * Try every known way to map a webhook to a Stream post.
+	 * The Stream post an event is about, or 0. Only the upload ID or asset ID
+	 * decides. The post number in `passthrough` is not proof: a staging copy on
+	 * the same Mux account has posts with the same numbers, and its events reach
+	 * this site too. It only picks between streams that hold the same video.
 	 */
 	private function resolve_post_id( $type, array $data ) {
+		$id        = isset( $data['id'] ) ? sanitize_text_field( $data['id'] ) : '';
+		$upload_id = isset( $data['upload_id'] ) ? sanitize_text_field( $data['upload_id'] ) : '';
+		$asset_id  = isset( $data['asset_id'] ) ? sanitize_text_field( $data['asset_id'] ) : '';
+		if ( '' === $upload_id && 0 === strpos( $type, 'video.upload.' ) ) {
+			$upload_id = $id;
+		}
+		// Track events carry the track's own ID in `id` and the asset's in `asset_id`.
+		if ( '' === $asset_id && 0 === strpos( $type, 'video.asset.' ) ) {
+			$asset_id = $id;
+		}
 
-		// 1. passthrough (we set this when creating the direct upload).
 		$passthrough = '';
 		if ( isset( $data['passthrough'] ) ) {
 			$passthrough = (string) $data['passthrough'];
@@ -440,30 +450,16 @@ class Webhook_Handler {
 		}
 		if ( '' !== $passthrough && ctype_digit( $passthrough ) ) {
 			$pid = (int) $passthrough;
-			if ( PKWY_MUX_CPT_STREAM === get_post_type( $pid ) ) {
+			if ( PKWY_MUX_CPT_STREAM === get_post_type( $pid ) && (
+				( '' !== $upload_id && $upload_id === (string) get_post_meta( $pid, PKWY_MUX_META_UPLOAD_ID, true ) )
+				|| ( '' !== $asset_id && $asset_id === (string) get_post_meta( $pid, PKWY_MUX_META_ASSET_ID, true ) )
+			) ) {
 				return $pid;
 			}
 		}
 
-		// 2. upload_id (asset events that came from a direct upload).
-		if ( isset( $data['upload_id'] ) ) {
-			$pid = self::find_post_by_meta( PKWY_MUX_META_UPLOAD_ID, sanitize_text_field( $data['upload_id'] ) );
-			if ( $pid > 0 ) { return $pid; }
-		}
-
-		// 3. asset id.
-		if ( isset( $data['id'] ) && 0 === strpos( $type, 'video.asset.' ) ) {
-			$pid = self::find_post_by_meta( PKWY_MUX_META_ASSET_ID, sanitize_text_field( $data['id'] ) );
-			if ( $pid > 0 ) { return $pid; }
-		}
-
-		// 4. for upload events the `id` IS the upload id.
-		if ( isset( $data['id'] ) && 0 === strpos( $type, 'video.upload.' ) ) {
-			$pid = self::find_post_by_meta( PKWY_MUX_META_UPLOAD_ID, sanitize_text_field( $data['id'] ) );
-			if ( $pid > 0 ) { return $pid; }
-		}
-
-		return 0;
+		$pid = self::find_post_by_meta( PKWY_MUX_META_UPLOAD_ID, $upload_id );
+		return $pid > 0 ? $pid : self::find_post_by_meta( PKWY_MUX_META_ASSET_ID, $asset_id );
 	}
 
 	// -------------------------------------------------------------------------

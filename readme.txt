@@ -4,7 +4,7 @@ Tags: mux, video, audio, salient, wpbakery, hls
 Requires at least: 6.4
 Tested up to: 6.7
 Requires PHP: 8.1
-Stable tag: 0.14.0
+Stable tag: 0.14.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,13 @@ Yes. The plugin auto-injects the wrapper if Salient didn't render one.
 No. Background audio is generally bad UX, so audio streams are blocked from background contexts with an editor-only inline notice.
 
 == Changelog ==
+
+= 0.14.1 =
+* Fix: permanently deleting a stream no longer deletes its MUX video while another stream, even one in the trash, still uses it. The video goes when the last stream using it does.
+* Fix: "Delete asset on Mux" refuses, and names the other streams, when the video is shared.
+* Fix: webhook events are matched by the video's own ID, not the post number, so an upload on a staging copy that uses the same MUX account can no longer replace a video on the live site.
+* Fix: deleting a replaced video at MUX no longer marks the stream's new video as failed.
+* Fix: captions events from MUX now reach their stream, so caption status updates without a manual sync.
 
 = 0.14.0 =
 * Add: filters and actions for players, posters, lightboxes, background videos, playlists, transcripts, templates, post types, uploads and captions, usable from a theme's functions.php or another plugin. The full list with examples is in HOOKS.md.

@@ -5,6 +5,8 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+define( 'PKWY_MUX_META_ASSET_ID', '_pkwy_mux_asset_id' );
+define( 'PKWY_MUX_META_UPLOAD_ID', '_pkwy_mux_upload_id' );
 define( 'PKWY_MUX_REST_NS', 'pkwy-mux/v1' );
 define( 'PKWY_MUX_VERSION', '9.9.9' );
 foreach ( array( 'plugin', 'capabilities', 'direct-upload', 'webhook-handler', 'mux-client', 'cpt-stream' ) as $c ) {

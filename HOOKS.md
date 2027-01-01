@@ -79,7 +79,7 @@ For `pkwy_mux_background_stream_id`, `$where` is `page_header` (`$what` is the p
 |---|---|---|
 | `pkwy_mux_stream_ready` | `$stream_id, $asset` | once, when a stream becomes playable |
 | `pkwy_mux_stream_errored` | `$stream_id, $message, $data` | once, when an upload or encode fails |
-| `pkwy_mux_stream_deleted` | `$stream_id, $asset_id, $source` | when the video is deleted. `$source` is `post` (the stream was deleted), `admin` (the delete button) or `mux` |
+| `pkwy_mux_stream_deleted` | `$stream_id, $asset_id, $source` | when the video is deleted from Mux, so not when a stream is deleted but another still uses its video. `$source` is `post` (the stream was deleted), `admin` (the delete button) or `mux` |
 | `pkwy_mux_before_title`, `pkwy_mux_after_title` | `$post_id, $post_type` | on single stream and playlist pages |
 | `pkwy_mux_before_player`, `pkwy_mux_after_player` | `$post_id, $post_type` | the same |
 | `pkwy_mux_before_body`, `pkwy_mux_after_body` | `$post_id, $post_type` | the same |
